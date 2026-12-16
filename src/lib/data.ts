@@ -1,4 +1,4 @@
-import type { LayoutData, PartsData, ServicesData, SiteData } from '../types';
+import type { LayoutData, MotorBBox, PartsData, ServicesData, SiteData } from '../types';
 
 async function fetchJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
@@ -14,10 +14,12 @@ export function getSiteData(): Promise<SiteData> {
       fetchJson<PartsData>('/assets/parts_data.json'),
       fetchJson<LayoutData>('/assets/layout.json'),
       fetchJson<ServicesData>('/assets/services_data.json'),
-    ]).then(([partsData, layout, services]) => ({
+      fetchJson<MotorBBox>('/assets/motor_bbox.json'),
+    ]).then(([partsData, layout, services, motorBBox]) => ({
       partsData,
       layout,
       services,
+      motorBBox,
     }));
   }
   return cache;

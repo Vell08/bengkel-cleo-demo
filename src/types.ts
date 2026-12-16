@@ -44,8 +44,16 @@ export interface ServicesData {
   layanan: Service[];
 }
 
+export interface MotorBBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export interface SiteData {
   partsData: PartsData;
   layout: LayoutData;
   services: ServicesData;
+  motorBBox: MotorBBox;
 }

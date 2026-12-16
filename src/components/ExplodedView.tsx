@@ -4,13 +4,14 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { partImage } from '../lib/data';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import Hero from './Hero';
-import type { LayoutData, PartData } from '../types';
+import type { LayoutData, MotorBBox, PartData } from '../types';
 
 gsap.registerPlugin(ScrollTrigger);
 
 interface Props {
   layout: LayoutData;
   parts: PartData[];
+  motorBBox: MotorBBox;
   onSelectPart: (part: PartData) => void;
 }
 
@@ -19,10 +20,11 @@ interface Props {
 const COMPRESSION = 0.5;
 const START_SCALE = 0.55;
 
-export default function ExplodedView({ layout, parts, onSelectPart }: Props) {
+export default function ExplodedView({ layout, parts, motorBBox, onSelectPart }: Props) {
   const reduced = useReducedMotion();
   const pinRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
   const [isReady, setIsReady] = useState(false);
 
   const [cw, ch] = layout.canvas;
@@ -39,21 +41,23 @@ export default function ExplodedView({ layout, parts, onSelectPart }: Props) {
       .map((x, i) => ({ ...x, order: i }));
   }, [layout, parts]);
 
-  // Visible region = bounding box of all parts + ~2% padding, in canvas px.
+  // Visible region = union of the parts' bbox and the assembled motor's
+  // content bbox (motor_utuh) + ~2% padding, in canvas px. The union
+  // guarantees the whole motor is visible at every scroll progress.
   const region = useMemo(() => {
-    let x0 = Infinity;
-    let y0 = Infinity;
-    let x1 = -Infinity;
-    let y1 = -Infinity;
-    for (const lp of layout.parts) {
-      x0 = Math.min(x0, lp.x);
-      y0 = Math.min(y0, lp.y);
-      x1 = Math.max(x1, lp.x + lp.w);
-      y1 = Math.max(y1, lp.y + lp.h);
-    }
+    let x0 = Math.min(motorBBox.x, ...layout.parts.map((p) => p.x));
+    let y0 = Math.min(motorBBox.y, ...layout.parts.map((p) => p.y));
+    let x1 = Math.max(
+      motorBBox.x + motorBBox.w,
+      ...layout.parts.map((p) => p.x + p.w),
+    );
+    let y1 = Math.max(
+      motorBBox.y + motorBBox.h,
+      ...layout.parts.map((p) => p.y + p.h),
+    );
     const pad = Math.round(Math.max(x1 - x0, y1 - y0) * 0.02);
     return { x: x0 - pad, y: y0 - pad, w: x1 - x0 + pad * 2, h: y1 - y0 + pad * 2 };
-  }, [layout]);
+  }, [layout, motorBBox]);
 
   // Preload all part + mechanic images once data is known.
   useEffect(() => {
@@ -82,9 +86,26 @@ export default function ExplodedView({ layout, parts, onSelectPart }: Props) {
       tl = null;
 
       const inner = pin.querySelector<HTMLElement>('.scene-inner');
-      const stageBox = stage.getBoundingClientRect();
       const innerRect = inner?.getBoundingClientRect();
-      if (!innerRect || stageBox.width === 0) return;
+      if (!innerRect || innerRect.width === 0) return;
+
+      // Size the wrap so stage + labels always fit inside the pinned
+      // column (top 30% → bottom = 70vh) below the 64px navbar and never
+      // cross into the next section. Labels reserve ~140px.
+      const wrap = wrapRef.current;
+      if (wrap) {
+        const ar = region.w / region.h;
+        const maxStageH = Math.max(140, innerRect.height * 0.7 - 140);
+        const w = Math.min(
+          innerRect.width * 0.94,
+          1024,
+          Math.floor(maxStageH * ar),
+        );
+        wrap.style.width = `${Math.max(200, w)}px`;
+      }
+
+      const stageBox = stage.getBoundingClientRect();
+      if (stageBox.width === 0) return;
 
       // GSAP animates scale/opacity on the inner visual only — it writes
       // inline `translate`/`transform` props, which would clobber the
@@ -304,7 +325,7 @@ export default function ExplodedView({ layout, parts, onSelectPart }: Props) {
   );
 
   const hint = (
-    <div className="explode-hint mt-3 flex justify-center opacity-0">
+    <div className="explode-hint flex justify-center opacity-0">
       <span className="rounded-full bg-[#141414] px-4 py-2 text-xs font-bold text-[#F7F7F5] sm:text-sm">
         Klik part untuk lihat harga
       </span>
@@ -350,14 +371,21 @@ export default function ExplodedView({ layout, parts, onSelectPart }: Props) {
     >
       <div ref={pinRef} className="explode-pin relative -mt-16 h-screen">
         <div className="scene-inner absolute inset-0 overflow-hidden">
-          {/* stage column: the stage is centred in the lower area (below
-              the hero copy); heading + hint hang below it without
-              affecting the centring */}
+          {/* stage column: heading + hint sit ABOVE the stage inside the
+              pinned area; wrap width is computed in JS so stage + labels
+              always fit below the 64px navbar and above the next section */}
           <div
             id="part"
-            className="absolute inset-x-0 bottom-0 top-[34%] flex items-center justify-center px-3 sm:px-8"
+            className="absolute inset-x-0 bottom-0 top-[30%] flex items-center justify-center px-3 sm:px-8"
           >
-            <div className="relative w-full max-w-5xl">
+            <div
+              ref={wrapRef}
+              className="scene-wrap flex w-full max-w-5xl flex-col items-center"
+            >
+              <div className="mb-4 flex flex-col items-center gap-2">
+                {heading}
+                {hint}
+              </div>
               <div
                 ref={stageRef}
                 data-ready={isReady ? 'true' : 'false'}
@@ -366,26 +394,22 @@ export default function ExplodedView({ layout, parts, onSelectPart }: Props) {
               >
                 {stageContent}
               </div>
-              <div className="absolute inset-x-0 top-full mt-5 flex flex-col items-center gap-3">
-                {heading}
-                {hint}
-              </div>
             </div>
           </div>
 
           {/* hero copy — fades/slides out during phase 1 */}
-          <div className="hero-copy pointer-events-none absolute inset-x-0 top-[5%] flex flex-col items-center px-4 text-center">
+          <div className="hero-copy pointer-events-none absolute inset-x-0 top-[9%] flex flex-col items-center px-4 text-center">
             <p className="rounded-full border border-[#141414]/15 bg-white/60 px-4 py-1.5 text-xs font-bold uppercase tracking-[0.25em] text-[#F07A1A]">
               Bengkel spesialis matic
             </p>
-            <h1 className="mt-4 max-w-2xl text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-5xl">
+            <h1 className="mt-3 max-w-2xl text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-5xl">
               Kenali motormu,{' '}
               <span className="text-[#F07A1A]">part demi part.</span>
             </h1>
-            <p className="mt-4 max-w-md text-sm text-[#141414]/70 sm:text-base">
+            <p className="mt-3 max-w-md text-sm text-[#141414]/70 sm:text-base">
               Scroll untuk membongkar motor dan cek harga tiap part.
             </p>
-            <div className="mt-8 flex flex-col items-center gap-1 text-[11px] font-bold uppercase tracking-[0.25em] text-[#141414]/50">
+            <div className="mt-6 flex flex-col items-center gap-1 text-[11px] font-bold uppercase tracking-[0.25em] text-[#141414]/50">
               Mulai bongkar
               <svg
                 viewBox="0 0 24 24"

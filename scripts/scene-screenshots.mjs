@@ -7,9 +7,10 @@ await mkdir(OUT, { recursive: true });
 
 const cases = [
   { w: 1440, h: 800, tag: '1440' },
+  { w: 1872, h: 1000, tag: '1872' },
   { w: 390, h: 844, tag: '390' },
 ];
-const pinFracs = [0, 0.15, 0.3, 0.6, 1.0];
+const pinFracs = [0, 0.5, 1.0];
 
 const browser = await chromium.launch();
 for (const { w, h, tag } of cases) {
