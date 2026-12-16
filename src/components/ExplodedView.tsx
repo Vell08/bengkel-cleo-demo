@@ -3,6 +3,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { partImage } from '../lib/data';
 import { useReducedMotion } from '../hooks/useReducedMotion';
+import Hero from './Hero';
 import type { LayoutData, PartData } from '../types';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -12,6 +13,11 @@ interface Props {
   parts: PartData[];
   onSelectPart: (part: PartData) => void;
 }
+
+// How far each part's start position is compressed toward the stage
+// centre while it sits "on" the assembled motor (1 = exploded spread).
+const COMPRESSION = 0.5;
+const START_SCALE = 0.55;
 
 export default function ExplodedView({ layout, parts, onSelectPart }: Props) {
   const reduced = useReducedMotion();
@@ -34,7 +40,6 @@ export default function ExplodedView({ layout, parts, onSelectPart }: Props) {
   }, [layout, parts]);
 
   // Visible region = bounding box of all parts + ~2% padding, in canvas px.
-  // The stage aspect ratio matches this region so cqw/cqh stay proportional.
   const region = useMemo(() => {
     let x0 = Infinity;
     let y0 = Infinity;
@@ -68,90 +73,143 @@ export default function ExplodedView({ layout, parts, onSelectPart }: Props) {
     const stage = stageRef.current;
     if (!pin || !stage) return;
 
-    // GSAP animates scale/opacity on the inner visual only — it writes
-    // inline `translate`/`transform` props, which would clobber the
-    // var-driven `translate` on the button. The flight itself is driven by
-    // animating the --fx/--fy custom properties on the button.
-    const visualEls = Array.from(
-      stage.querySelectorAll<HTMLElement>('.explode-part-visual'),
-    );
-    const partEls = Array.from(stage.querySelectorAll<HTMLElement>('.explode-part'));
-    const motor = stage.querySelector<HTMLElement>('.motor-whole');
-    const hint = pin.querySelector<HTMLElement>('.explode-hint');
-    const frame = stage.querySelector<HTMLElement>('.explode-frame');
+    let tl: gsap.core.Timeline | null = null;
+    let resizeTimer: ReturnType<typeof setTimeout> | undefined;
 
-    const tl = gsap.timeline({
-      defaults: { ease: 'power2.out' },
-      scrollTrigger: {
-        trigger: pin,
-        start: 'top top',
-        end: '+=280%',
-        pin: true,
-        scrub: 0.6,
-        anticipatePin: 1,
-        onUpdate: (self) => {
-          const v = self.progress > 0.93;
-          setIsReady((prev) => (prev === v ? prev : v));
-        },
-      },
-    });
+    const build = () => {
+      tl?.scrollTrigger?.kill();
+      tl?.kill();
+      tl = null;
 
-    // Phase 1 (0 -> 0.25): assembled motor scales down & fades out.
-    if (motor) {
-      tl.fromTo(
-        motor,
-        { opacity: 1, scale: 1 },
-        { opacity: 0, scale: 0.92, duration: 2.5, ease: 'power1.in' },
-        0,
+      const inner = pin.querySelector<HTMLElement>('.scene-inner');
+      const stageBox = stage.getBoundingClientRect();
+      const innerRect = inner?.getBoundingClientRect();
+      if (!innerRect || stageBox.width === 0) return;
+
+      // GSAP animates scale/opacity on the inner visual only — it writes
+      // inline `translate`/`transform` props, which would clobber the
+      // var-driven `translate` on the button. The flight itself is driven by
+      // animating the --fx/--fy custom properties on the button.
+      const visualEls = Array.from(
+        stage.querySelectorAll<HTMLElement>('.explode-part-visual'),
       );
-    }
+      const partEls = Array.from(stage.querySelectorAll<HTMLElement>('.explode-part'));
+      const motor = stage.querySelector<HTMLElement>('.motor-whole');
+      const heroCopy = pin.querySelectorAll<HTMLElement>('.hero-copy > *');
+      const heading = pin.querySelector<HTMLElement>('.scene-heading');
+      const hint = pin.querySelector<HTMLElement>('.explode-hint');
 
-    // Phase 2 (0.15 -> 0.85): parts fly from stage center to final spots.
-    const n = items.length;
-    const firstStart = 1.5;
-    const lastStart = 8.0;
-    items.forEach((it) => {
-      const i = it.order;
-      const { lp } = it;
-      const cx = ((lp.x + lp.w / 2 - region.x) / region.w) * 100;
-      const cy = ((lp.y + lp.h / 2 - region.y) / region.h) * 100;
-      const t =
-        n === 1
-          ? firstStart
-          : firstStart + ((lastStart - firstStart) * it.order) / (n - 1);
-      tl.fromTo(
-        partEls[i],
-        {
-          '--fx': `${50 - cx}cqw`,
-          '--fy': `${50 - cy}cqh`,
-        },
-        {
-          '--fx': '0cqw',
-          '--fy': '0cqh',
-          duration: 1.6,
-          ease: 'back.out(1.4)',
-        },
-        t,
-      );
-      tl.fromTo(
-        visualEls[i],
-        { scale: 0.3, opacity: 0 },
-        { scale: 1, opacity: 1, duration: 1.6, ease: 'back.out(1.4)' },
-        t,
-      );
-    });
+      // Hero motor: same aspect as the stage crop, centred horizontally,
+      // sitting a bit below middle of the area under the navbar.
+      const heroW = Math.min(innerRect.width * 0.88, 620);
+      const stageCX = stageBox.left + stageBox.width / 2;
+      const stageCY = stageBox.top + stageBox.height / 2;
+      const heroCX = innerRect.left + innerRect.width / 2;
+      const heroCY = innerRect.top + innerRect.height * 0.56;
+      const heroScale = heroW / stageBox.width;
 
-    // Phase 3 (0.85 -> 1): dashed guides + hint fade in.
-    if (hint) {
-      tl.fromTo(hint, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 1.4 }, 8.6);
-    }
-    if (frame) {
-      tl.fromTo(frame, { opacity: 0 }, { opacity: 1, duration: 1.2 }, 8.4);
-    }
+      const timeline = gsap.timeline({
+        defaults: { ease: 'power2.out' },
+        scrollTrigger: {
+          trigger: pin,
+          start: 'top top',
+          end: '+=280%',
+          pin: true,
+          scrub: 0.6,
+          anticipatePin: 1,
+          onUpdate: (self) => {
+            const v = self.progress > 0.93;
+            setIsReady((prev) => (prev === v ? prev : v));
+          },
+        },
+      });
+      tl = timeline;
+
+      // Phase 1 (0 -> ~0.15): hero copy fades/slides out; motor glides from
+      // its hero size/position into the stage box.
+      if (heroCopy.length) {
+        timeline.to(
+          heroCopy,
+          { opacity: 0, y: -48, duration: 1.4, ease: 'power2.in', stagger: 0.08 },
+          0,
+        );
+      }
+      if (motor) {
+        gsap.set(motor, {
+          transformOrigin: '50% 50%',
+          scale: heroScale,
+          x: heroCX - stageCX,
+          y: heroCY - stageCY,
+        });
+        timeline.to(
+          motor,
+          { scale: 1, x: 0, y: 0, duration: 1.5, ease: 'power2.inOut' },
+          0.1,
+        );
+        // Phase 2 start: assembled motor fades while parts take over.
+        timeline.to(motor, { opacity: 0, duration: 2, ease: 'power1.in' }, 1.6);
+      }
+
+      // Phase 2 (~0.15 -> ~0.85): parts materialise compressed on the motor
+      // and fly out to their exploded positions, big parts first.
+      const n = items.length;
+      const firstStart = 1.7;
+      const lastStart = 8.3;
+      items.forEach((it) => {
+        const i = it.order;
+        const { lp } = it;
+        const cx = ((lp.x + lp.w / 2 - region.x) / region.w) * 100;
+        const cy = ((lp.y + lp.h / 2 - region.y) / region.h) * 100;
+        // start = layout position compressed toward stage centre (50,50)
+        const sx = (1 - COMPRESSION) * (50 - cx);
+        const sy = (1 - COMPRESSION) * (50 - cy);
+        const t =
+          n === 1
+            ? firstStart
+            : firstStart + ((lastStart - firstStart) * it.order) / (n - 1);
+        timeline.fromTo(
+          partEls[i],
+          { '--fx': `${sx}cqw`, '--fy': `${sy}cqh` },
+          { '--fx': '0cqw', '--fy': '0cqh', duration: 1.5, ease: 'back.out(1.4)' },
+          t,
+        );
+        timeline.fromTo(
+          visualEls[i],
+          { scale: START_SCALE, opacity: 0 },
+          { scale: 1, opacity: 1, duration: 1.5, ease: 'back.out(1.4)' },
+          t,
+        );
+      });
+
+      // Phase 3 (~0.85 -> 1): heading + hint fade/slide in.
+      if (heading) {
+        timeline.fromTo(
+          heading,
+          { opacity: 0, y: 20 },
+          { opacity: 1, y: 0, duration: 1.3 },
+          8.5,
+        );
+      }
+      if (hint) {
+        timeline.fromTo(hint, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 1.2 }, 8.7);
+      }
+    };
+
+    build();
+    const onResize = () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        ScrollTrigger.refresh();
+        build();
+      }, 200);
+    };
+    window.addEventListener('resize', onResize);
 
     return () => {
-      tl.scrollTrigger?.kill();
-      tl.kill();
+      window.removeEventListener('resize', onResize);
+      clearTimeout(resizeTimer);
+      tl?.scrollTrigger?.kill();
+      tl?.kill();
       ScrollTrigger.refresh();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -160,105 +218,182 @@ export default function ExplodedView({ layout, parts, onSelectPart }: Props) {
   const pctX = (v: number) => ((v - region.x) / region.w) * 100;
   const pctY = (v: number) => ((v - region.y) / region.h) * 100;
 
-  return (
-    <section
-      id="part"
-      className={`relative bg-[#F7F7F5] text-[#141414] ${reduced ? 'rm' : ''}`}
-      aria-label="Exploded view motor"
-    >
-      <div className="px-4 pb-10 pt-16 sm:px-8">
-        <p className="text-xs font-bold uppercase tracking-[0.3em] text-[#F07A1A]">
-          Exploded view
-        </p>
-        <h2 className="mt-2 max-w-xl text-3xl font-extrabold tracking-tight sm:text-4xl">
-          Bongkar motor, lihat tiap part-nya.
-        </h2>
-      </div>
+  const stageContent = (
+    <>
+      {/* assembled motor — the only motor_utuh on the page (motion mode) */}
+      {!reduced && (
+        <img
+          src="/assets/webp/motor_utuh.webp"
+          alt="Motor utuh"
+          className="motor-whole absolute mix-blend-multiply"
+          style={
+            {
+              left: `${(-region.x / region.w) * 100}cqw`,
+              top: `${(-region.y / region.h) * 100}cqh`,
+              width: `${(cw / region.w) * 100}cqw`,
+              height: `${(ch / region.h) * 100}cqh`,
+            } as CSSProperties
+          }
+          draggable={false}
+        />
+      )}
 
-      {/* pinned stage */}
-      <div ref={pinRef} className="explode-pin px-3 sm:px-8">
-        <div
-          ref={stageRef}
-          data-ready={isReady || reduced ? 'true' : 'false'}
-          className="explode-stage relative mx-auto w-full max-w-5xl overflow-hidden rounded-2xl border border-[#141414]/10 bg-[#F7F7F5]"
-          style={{ aspectRatio: `${region.w} / ${region.h}`, containerType: 'size' }}
+      {/* dashed frame guides */}
+      <div
+        className="explode-frame pointer-events-none absolute inset-3 rounded-xl border-2 border-dashed border-[#141414]/20 opacity-0"
+        aria-hidden="true"
+      />
+
+      {/* parts */}
+      {items.map(({ lp, data, order }) => (
+        <button
+          key={lp.id}
+          type="button"
+          className="explode-part group absolute"
+          style={
+            {
+              '--x': `${pctX(lp.x)}cqw`,
+              '--y': `${pctY(lp.y)}cqh`,
+              '--w': `${(lp.w / region.w) * 100}cqw`,
+              '--h': `${(lp.h / region.h) * 100}cqh`,
+              '--padx': `max(0px, calc((44px - ${(lp.w / region.w) * 100}cqw) / 2))`,
+              '--pady': `max(0px, calc((44px - ${(lp.h / region.h) * 100}cqh) / 2))`,
+              zIndex: order + 1,
+            } as CSSProperties
+          }
+          aria-label={data.nama}
+          tabIndex={isReady || reduced ? 0 : -1}
+          onClick={() => onSelectPart(data)}
         >
-          {/* assembled motor — full canvas mapped onto the cropped region */}
-          <img
-            src="/assets/webp/motor_utuh.webp"
-            alt="Motor utuh"
-            className="motor-whole absolute mix-blend-multiply"
+          <span
+            className="explode-part-visual pointer-events-none absolute block"
             style={
               {
-                left: `${(-region.x / region.w) * 100}cqw`,
-                top: `${(-region.y / region.h) * 100}cqh`,
-                width: `${(cw / region.w) * 100}cqw`,
-                height: `${(ch / region.h) * 100}cqh`,
+                left: 'var(--padx)',
+                top: 'var(--pady)',
+                width: 'var(--w)',
+                height: 'var(--h)',
               } as CSSProperties
             }
-            draggable={false}
-          />
-
-          {/* dashed frame guides */}
-          <div
-            className="explode-frame pointer-events-none absolute inset-3 rounded-xl border-2 border-dashed border-[#141414]/20 opacity-0"
-            aria-hidden="true"
-          />
-
-          {/* parts */}
-          {items.map(({ lp, data, order }) => (
-            <button
-              key={lp.id}
-              type="button"
-              className="explode-part group absolute"
-              style={
-                {
-                  '--x': `${pctX(lp.x)}cqw`,
-                  '--y': `${pctY(lp.y)}cqh`,
-                  '--w': `${(lp.w / region.w) * 100}cqw`,
-                  '--h': `${(lp.h / region.h) * 100}cqh`,
-                  '--padx': `max(0px, calc((44px - ${(lp.w / region.w) * 100}cqw) / 2))`,
-                  '--pady': `max(0px, calc((44px - ${(lp.h / region.h) * 100}cqh) / 2))`,
-                  zIndex: order + 1,
-                } as CSSProperties
-              }
-              aria-label={data.nama}
-              tabIndex={isReady || reduced ? 0 : -1}
-              onClick={() => onSelectPart(data)}
-            >
-              <span
-                className="explode-part-visual pointer-events-none absolute block"
-                style={
-                  {
-                    left: 'var(--padx)',
-                    top: 'var(--pady)',
-                    width: 'var(--w)',
-                    height: 'var(--h)',
-                  } as CSSProperties
-                }
-              >
-                <img
-                  src={partImage(lp.id)}
-                  alt=""
-                  draggable={false}
-                  className="absolute inset-0 h-full w-full object-contain transition duration-200 group-hover:-translate-y-1 group-hover:drop-shadow-[0_6px_12px_rgba(240,122,26,0.45)]"
-                />
-                {/* hover outline glow */}
-                <span
-                  className="absolute inset-0 rounded-md opacity-0 ring-2 ring-[#F07A1A] transition duration-200 group-hover:opacity-100"
-                  aria-hidden="true"
-                />
-              </span>
-            </button>
-          ))}
-
-        </div>
-
-        {/* hint */}
-        <div className="explode-hint mt-4 flex justify-center opacity-0">
-          <span className="rounded-full bg-[#141414] px-4 py-2 text-xs font-bold text-[#F7F7F5] sm:text-sm">
-            Klik part untuk lihat harga
+          >
+            <img
+              src={partImage(lp.id)}
+              alt=""
+              draggable={false}
+              className="absolute inset-0 h-full w-full object-contain transition duration-200 group-hover:-translate-y-1 group-hover:drop-shadow-[0_6px_12px_rgba(240,122,26,0.45)]"
+            />
+            {/* hover outline glow */}
+            <span
+              className="absolute inset-0 rounded-md opacity-0 ring-2 ring-[#F07A1A] transition duration-200 group-hover:opacity-100"
+              aria-hidden="true"
+            />
           </span>
+        </button>
+      ))}
+    </>
+  );
+
+  const heading = (
+    <h2 className="scene-heading text-center text-2xl font-extrabold tracking-tight text-[#141414] sm:text-3xl">
+      Bongkar motor, lihat tiap part-nya.
+    </h2>
+  );
+
+  const hint = (
+    <div className="explode-hint mt-3 flex justify-center opacity-0">
+      <span className="rounded-full bg-[#141414] px-4 py-2 text-xs font-bold text-[#F7F7F5] sm:text-sm">
+        Klik part untuk lihat harga
+      </span>
+    </div>
+  );
+
+  // ---------- Reduced motion: static hero + static exploded view ----------
+  if (reduced) {
+    return (
+      <>
+        <Hero />
+        <section
+          id="part"
+          className="rm relative bg-[#F7F7F5] px-4 pb-16 pt-4 text-[#141414] sm:px-8"
+          aria-label="Exploded view motor"
+        >
+          <div className="mx-auto w-full max-w-5xl">
+            <div
+              className="explode-stage relative w-full overflow-hidden rounded-2xl border border-[#141414]/10 bg-[#F7F7F5]"
+              style={{ aspectRatio: `${region.w} / ${region.h}`, containerType: 'size' }}
+              data-ready="true"
+            >
+              {stageContent}
+            </div>
+            <div className="mt-6">{heading}</div>
+            <div className="mt-2 flex justify-center">
+              <span className="rounded-full bg-[#141414] px-4 py-2 text-xs font-bold text-[#F7F7F5] sm:text-sm">
+                Klik part untuk lihat harga
+              </span>
+            </div>
+          </div>
+        </section>
+      </>
+    );
+  }
+
+  // ---------- Motion: single pinned hero -> exploded scene ----------
+  return (
+    <section
+      id="top"
+      className="relative bg-[#F7F7F5] text-[#141414]"
+      aria-label="Hero dan exploded view motor"
+    >
+      <div ref={pinRef} className="explode-pin relative -mt-16 h-screen">
+        <div className="scene-inner absolute inset-0 overflow-hidden">
+          {/* stage column: stage + heading + hint, vertically centred
+              in the area below the navbar */}
+          <div
+            id="part"
+            className="absolute inset-x-0 bottom-0 top-16 flex flex-col items-center justify-center px-3 sm:px-8"
+          >
+            <div
+              ref={stageRef}
+              data-ready={isReady ? 'true' : 'false'}
+              className="explode-stage relative w-full max-w-5xl overflow-hidden rounded-2xl border border-[#141414]/10 bg-[#F7F7F5]"
+              style={{ aspectRatio: `${region.w} / ${region.h}`, containerType: 'size' }}
+            >
+              {stageContent}
+            </div>
+            <div className="mt-5 w-full max-w-5xl px-2">{heading}</div>
+            {hint}
+          </div>
+
+          {/* hero copy — fades/slides out during phase 1 */}
+          <div className="hero-copy pointer-events-none absolute inset-x-0 top-[13%] flex flex-col items-center px-4 text-center">
+            <p className="rounded-full border border-[#141414]/15 bg-white/60 px-4 py-1.5 text-xs font-bold uppercase tracking-[0.25em] text-[#F07A1A]">
+              Bengkel spesialis matic
+            </p>
+            <h1 className="mt-4 max-w-2xl text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-5xl">
+              Kenali motormu,{' '}
+              <span className="text-[#F07A1A]">part demi part.</span>
+            </h1>
+            <p className="mt-3 max-w-md text-sm text-[#141414]/70 sm:text-base">
+              Scroll untuk membongkar motor dan cek harga tiap part.
+            </p>
+            <div className="mt-5 flex flex-col items-center gap-1 text-[11px] font-bold uppercase tracking-[0.25em] text-[#141414]/50">
+              Mulai bongkar
+              <svg
+                viewBox="0 0 24 24"
+                width="20"
+                height="20"
+                className="scroll-hint-chevron h-5 w-5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </div>
+          </div>
         </div>
       </div>
     </section>

@@ -4,7 +4,6 @@ import { sendWhatsApp } from './lib/wa';
 import { DEMO_MODE } from './config';
 import type { PartData, SiteData } from './types';
 import Navbar from './components/Navbar';
-import Hero from './components/Hero';
 import ExplodedView from './components/ExplodedView';
 import PartList from './components/PartList';
 import PartModal from './components/PartModal';
@@ -67,7 +66,6 @@ export default function App() {
     <>
       <Navbar bengkelNama={bengkel.nama} onWa={handleWaMessage} />
       <main>
-        <Hero />
         <ExplodedView
           layout={layout}
           parts={partsData.parts}
