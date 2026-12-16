@@ -54,6 +54,15 @@ body {
   opacity: 0;
 }
 
+/* Mechanic scene: stage B content + cards are hidden by CSS until the
+   scrubbed timeline reaches their tweens (immediateRender:false). */
+.ms-track .ms-stage-b > * {
+  opacity: 0;
+}
+.ms-track .ms-card {
+  opacity: 0;
+}
+
 .explode-part:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;

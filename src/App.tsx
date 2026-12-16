@@ -7,8 +7,7 @@ import Navbar from './components/Navbar';
 import ExplodedView from './components/ExplodedView';
 import PartList from './components/PartList';
 import PartModal from './components/PartModal';
-import MechanicOffer from './components/MechanicOffer';
-import Services from './components/Services';
+import MechanicScene from './components/MechanicScene';
 import Footer from './components/Footer';
 import DemoBubble from './components/DemoBubble';
 
@@ -89,12 +88,7 @@ export default function App() {
           onSelectPart={setSelected}
         />
         <PartList parts={partsData.parts} onSelect={setSelected} />
-        <MechanicOffer
-          bengkelNama={bengkel.nama}
-          waPhone={bengkel.wa}
-          onWa={handleWaMessage}
-        />
-        <Services
+        <MechanicScene
           services={services}
           bengkelNama={bengkel.nama}
           onWa={handleWaMessage}
