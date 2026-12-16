@@ -10,7 +10,8 @@
 }
 
 html {
-  scroll-behavior: smooth;
+  /* no scroll-behavior: smooth here — it fights ScrollTrigger's pinning.
+     Anchor links get smooth scrolling via JS instead. */
 }
 
 body {
@@ -103,8 +104,5 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .scroll-hint-chevron {
     animation: none;
-  }
-  html {
-    scroll-behavior: auto;
   }
 }

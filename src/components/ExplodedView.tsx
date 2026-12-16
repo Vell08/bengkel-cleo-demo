@@ -31,6 +31,7 @@ export default function ExplodedView({ layout, parts, motorBBox, onSelectPart }:
   const pinRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const buildRef = useRef<() => void>(() => {});
   const [isReady, setIsReady] = useState(false);
 
   // Join layout geometry with part data; sort big -> small for stagger & layering.
@@ -77,6 +78,46 @@ export default function ExplodedView({ layout, parts, motorBBox, onSelectPart }:
     mc.src = motorCutoutImage();
   }, [layout]);
 
+  // Once every image and the webfont are ready, refresh ScrollTrigger so
+  // pin start/end and the hero geometry are measured against final layout.
+  useEffect(() => {
+    let cancelled = false;
+    const waits = Array.from(document.images).map(
+      (img) =>
+        img.complete
+          ? Promise.resolve()
+          : new Promise<void>((res) => {
+              img.addEventListener('load', () => res(), { once: true });
+              img.addEventListener('error', () => res(), { once: true });
+            }),
+    );
+    Promise.all(waits)
+      .then(async () => {
+        await document.fonts?.ready;
+      })
+      .then(() => {
+        // Rebuild hero geometry against final fonts/images FIRST, then
+        // refresh ScrollTrigger — never the other way round, so the pin
+        // is never released mid-scroll.
+        if (!cancelled) {
+          buildRef.current();
+          ScrollTrigger.refresh();
+        }
+      })
+      .catch(() => {
+        if (!cancelled) ScrollTrigger.refresh();
+      });
+    const fallback = setTimeout(() => {
+      if (cancelled) return;
+      buildRef.current();
+      ScrollTrigger.refresh();
+    }, 4000);
+    return () => {
+      cancelled = true;
+      clearTimeout(fallback);
+    };
+  }, []);
+
   useLayoutEffect(() => {
     if (reduced) return;
     const pin = pinRef.current;
@@ -85,12 +126,9 @@ export default function ExplodedView({ layout, parts, motorBBox, onSelectPart }:
 
     let tl: gsap.core.Timeline | null = null;
     let resizeTimer: ReturnType<typeof setTimeout> | undefined;
+    let lastSig = '';
 
     const build = () => {
-      tl?.scrollTrigger?.kill();
-      tl?.kill();
-      tl = null;
-
       const inner = pin.querySelector<HTMLElement>('.scene-inner');
       const innerRect = inner?.getBoundingClientRect();
       if (!innerRect || innerRect.width === 0) return;
@@ -113,6 +151,20 @@ export default function ExplodedView({ layout, parts, motorBBox, onSelectPart }:
       const stageBox = stage.getBoundingClientRect();
       if (stageBox.width === 0) return;
 
+      // Skip the kill/recreate if nothing that feeds the timeline changed —
+      // rebuilding releases the pin for a frame, which is visible as a jump.
+      const heroCopyEl = pin.querySelector<HTMLElement>('.hero-copy');
+      const copyBottom = heroCopyEl
+        ? heroCopyEl.getBoundingClientRect().bottom - innerRect.top
+        : 0;
+      const sig = `${innerRect.width}x${innerRect.height}|${stageBox.width}x${stageBox.height}|${copyBottom}`;
+      if (sig === lastSig && tl) return;
+      lastSig = sig;
+
+      tl?.scrollTrigger?.kill();
+      tl?.kill();
+      tl = null;
+
       // GSAP animates scale/opacity on the inner visual only — it writes
       // inline `translate`/`transform` props, which would clobber the
       // var-driven `translate` on the button. The flight itself is driven by
@@ -122,7 +174,7 @@ export default function ExplodedView({ layout, parts, motorBBox, onSelectPart }:
       );
       const partEls = Array.from(stage.querySelectorAll<HTMLElement>('.explode-part'));
       const heroCopyItems = pin.querySelectorAll<HTMLElement>('.hero-copy > *');
-      const heroCopy = pin.querySelector<HTMLElement>('.hero-copy');
+      const heroCopy = heroCopyEl;
       const heading = pin.querySelector<HTMLElement>('.scene-heading');
       const hint = pin.querySelector<HTMLElement>('.explode-hint');
       const motorWrap = pin.querySelector<HTMLElement>('.motor-hero');
@@ -180,6 +232,7 @@ export default function ExplodedView({ layout, parts, motorBBox, onSelectPart }:
           pin: true,
           scrub: 0.6,
           anticipatePin: 1,
+          invalidateOnRefresh: true,
           onUpdate: (self) => {
             const v = self.progress > 0.93;
             setIsReady((prev) => (prev === v ? prev : v));
@@ -271,17 +324,19 @@ export default function ExplodedView({ layout, parts, motorBBox, onSelectPart }:
     };
 
     build();
+    buildRef.current = build;
     const onResize = () => {
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => {
-        ScrollTrigger.refresh();
         build();
+        ScrollTrigger.refresh();
       }, 200);
     };
     window.addEventListener('resize', onResize);
 
     return () => {
       window.removeEventListener('resize', onResize);
+      buildRef.current = () => {};
       clearTimeout(resizeTimer);
       tl?.scrollTrigger?.kill();
       tl?.kill();

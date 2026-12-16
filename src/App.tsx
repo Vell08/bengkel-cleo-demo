@@ -23,6 +23,22 @@ export default function App() {
       .catch((e) => setError(String(e)));
   }, []);
 
+  // Smooth scrolling for anchor links only — html must NOT have
+  // scroll-behavior:smooth because it fights ScrollTrigger pinning.
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      const a = (e.target as HTMLElement | null)?.closest?.('a[href^="#"]');
+      const href = a?.getAttribute('href');
+      if (!href || href === '#') return;
+      const el = document.querySelector(href);
+      if (!el) return;
+      e.preventDefault();
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    document.addEventListener('click', onClick);
+    return () => document.removeEventListener('click', onClick);
+  }, []);
+
   const onWa = useCallback((phone: string, message: string) => {
     // When DEMO_MODE is on, sendWhatsApp already showed the preview;
     // this path is used by the bubble's "send for real" button.
