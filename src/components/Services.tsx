@@ -18,29 +18,37 @@ interface Props {
 export default function Services({ services, bengkelNama, onWa }: Props) {
   const reduced = useReducedMotion();
   const sectionRef = useRef<HTMLElement>(null);
-  const pose1Ref = useRef<HTMLImageElement>(null);
-  const pose2Ref = useRef<HTMLImageElement>(null);
+  const pose1Ref = useRef<HTMLDivElement>(null);
+  const pose2Ref = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     if (reduced || !sectionRef.current || !pose1Ref.current || !pose2Ref.current)
       return;
     const ctx = gsap.context(() => {
-      // Crossfade mechanic pose1 -> pose2 across the section scroll.
+      // Pose swap: short scrub (~8% of the section's height) with a small
+      // scale "pop" on pose2; pose1 is gone early so there's no ghosting.
+      const swapDist = sectionRef.current!.offsetHeight * 0.08;
       const tl = gsap.timeline({
         scrollTrigger: {
           trigger: sectionRef.current,
-          start: 'top 60%',
-          end: 'bottom 60%',
-          scrub: 0.5,
+          start: 'top 70%',
+          end: `+=${Math.round(swapDist)}`,
+          scrub: 0.4,
         },
       });
-      tl.to(pose1Ref.current, { opacity: 0, duration: 1, ease: 'none' }, 0)
-        .fromTo(
-          pose2Ref.current,
-          { opacity: 0 },
-          { opacity: 1, duration: 1, ease: 'none' },
-          0,
-        );
+      tl.to(pose1Ref.current, { opacity: 0, duration: 0.3, ease: 'none' }, 0);
+      tl.fromTo(
+        pose2Ref.current,
+        { opacity: 0, scale: 0.94 },
+        {
+          opacity: 1,
+          scale: 1,
+          duration: 0.7,
+          ease: 'back.out(1.8)',
+          transformOrigin: '50% 100%',
+        },
+        0.3,
+      );
 
       // Service cards appear one by one.
       gsap.utils.toArray<HTMLElement>('.svc-card').forEach((card) => {
@@ -76,23 +84,34 @@ export default function Services({ services, bengkelNama, onWa }: Props) {
 
         <div className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-14">
           {/* mechanic — sticky on desktop, stacked on mobile */}
-          <div className="relative mx-auto h-80 w-full max-w-xs sm:h-96 lg:sticky lg:top-24 lg:h-[70vh] lg:max-w-none">
-            <img
+          <div className="relative mx-auto h-80 w-full max-w-xs overflow-hidden sm:h-96 lg:sticky lg:top-24 lg:h-[70vh] lg:max-w-none">
+            {/* wrappers centre the img via flex — no translate classes, so
+                GSAP can animate scale/opacity without clobbering layout.
+                max-w-none keeps both poses at identical height. */}
+            <div
               ref={pose1Ref}
-              src={mechanicImage(1)}
-              alt="Mekanik menunjukkan part"
-              className={`absolute inset-0 m-auto h-full w-auto max-w-full object-contain ${reduced ? 'hidden' : ''}`}
-              loading="lazy"
-              draggable={false}
-            />
-            <img
+              className={`absolute inset-0 flex items-end justify-center ${reduced ? 'hidden' : ''}`}
+            >
+              <img
+                src={mechanicImage(1)}
+                alt="Mekanik menunjukkan part"
+                className="h-full w-auto max-w-none object-contain"
+                loading="lazy"
+                draggable={false}
+              />
+            </div>
+            <div
               ref={pose2Ref}
-              src={mechanicImage(2)}
-              alt="Mekanik menunjuk layanan"
-              className={`absolute inset-0 m-auto h-full w-auto max-w-full object-contain ${reduced ? '' : 'opacity-0'}`}
-              loading="lazy"
-              draggable={false}
-            />
+              className={`absolute inset-0 flex items-end justify-center ${reduced ? '' : 'opacity-0'}`}
+            >
+              <img
+                src={mechanicImage(2)}
+                alt="Mekanik menunjuk layanan"
+                className="h-full w-auto max-w-none object-contain"
+                loading="lazy"
+                draggable={false}
+              />
+            </div>
           </div>
 
           {/* service cards */}

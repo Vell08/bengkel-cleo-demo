@@ -9,7 +9,7 @@ const cases = [
   { w: 1440, h: 800, tag: '1440' },
   { w: 390, h: 844, tag: '390' },
 ];
-const fracs = [0, 0.3, 0.6, 1.0];
+const pinFracs = [0, 0.15, 0.3, 0.6, 1.0];
 
 const browser = await chromium.launch();
 for (const { w, h, tag } of cases) {
@@ -21,20 +21,40 @@ for (const { w, h, tag } of cases) {
   const geom = await page.evaluate(() => {
     const el = document.querySelector('.explode-pin');
     const sp = el.closest('.pin-spacer');
+    const sec = document.querySelector('#layanan');
+    const sr = sec.getBoundingClientRect();
     return {
       top: sp.getBoundingClientRect().top + window.scrollY,
       scrub: sp.offsetHeight - el.offsetHeight,
+      swapStart: sr.top + window.scrollY - 0.7 * window.innerHeight,
+      swapDist: sr.height * 0.08,
     };
   });
 
-  for (const f of fracs) {
+  // pin progress shots
+  for (const f of pinFracs) {
     await page.evaluate(
       ([t, s, f]) => window.scrollTo({ top: t + s * f, behavior: 'instant' }),
       [geom.top, geom.scrub, f],
     );
     await page.waitForTimeout(f === 0 ? 400 : 1000);
-    await page.screenshot({ path: `${OUT}scene-${Math.round(f * 100)}-${tag}.png` });
-    console.log(`scene-${Math.round(f * 100)}-${tag}.png`);
+    await page.screenshot({ path: `${OUT}pin-${Math.round(f * 100)}-${tag}.png` });
+    console.log(`pin-${Math.round(f * 100)}-${tag}.png`);
+  }
+
+  // mechanic swap shots: before / mid / after
+  for (const [name, off] of [
+    ['before', -60],
+    ['mid', geom.swapDist * 0.55],
+    ['after', geom.swapDist + 80],
+  ]) {
+    await page.evaluate(
+      (y) => window.scrollTo({ top: y, behavior: 'instant' }),
+      geom.swapStart + off,
+    );
+    await page.waitForTimeout(900);
+    await page.screenshot({ path: `${OUT}swap-${name}-${tag}.png` });
+    console.log(`swap-${name}-${tag}.png`);
   }
   await ctx.close();
 }

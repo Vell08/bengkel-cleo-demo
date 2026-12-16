@@ -99,14 +99,17 @@ export default function ExplodedView({ layout, parts, onSelectPart }: Props) {
       const heading = pin.querySelector<HTMLElement>('.scene-heading');
       const hint = pin.querySelector<HTMLElement>('.explode-hint');
 
-      // Hero motor: same aspect as the stage crop, centred horizontally,
-      // sitting a bit below middle of the area under the navbar.
-      const heroW = Math.min(innerRect.width * 0.88, 620);
-      const stageCX = stageBox.left + stageBox.width / 2;
-      const stageCY = stageBox.top + stageBox.height / 2;
-      const heroCX = innerRect.left + innerRect.width / 2;
-      const heroCY = innerRect.top + innerRect.height * 0.56;
-      const heroScale = heroW / stageBox.width;
+      // Hero motor: stays inside the stage box — scaled slightly DOWN about
+      // the stage centre (never larger, so nothing is ever clipped) and
+      // nudged up a touch for composition. The parts' compressed start
+      // positions use the same stage-centred mapping, so at ~15% they sit
+      // exactly on the motor before flying out.
+      const heroScale = 0.9;
+      const heroY = -stageBox.height * 0.05;
+      // transform origin = stage centre expressed in the motor img's own
+      // box (the img covers the full canvas; the stage shows `region`).
+      const originXPct = ((region.x + region.w / 2) / cw) * 100;
+      const originYPct = ((region.y + region.h / 2) / ch) * 100;
 
       const timeline = gsap.timeline({
         defaults: { ease: 'power2.out' },
@@ -136,18 +139,19 @@ export default function ExplodedView({ layout, parts, onSelectPart }: Props) {
       }
       if (motor) {
         gsap.set(motor, {
-          transformOrigin: '50% 50%',
+          transformOrigin: `${originXPct}% ${originYPct}%`,
           scale: heroScale,
-          x: heroCX - stageCX,
-          y: heroCY - stageCY,
+          x: 0,
+          y: heroY,
         });
         timeline.to(
           motor,
           { scale: 1, x: 0, y: 0, duration: 1.5, ease: 'power2.inOut' },
           0.1,
         );
-        // Phase 2 start: assembled motor fades while parts take over.
-        timeline.to(motor, { opacity: 0, duration: 2, ease: 'power1.in' }, 1.6);
+        // Phase 2 start: assembled motor fades quickly (~0.1 progress) as
+        // the parts start moving, so there is no long double image.
+        timeline.to(motor, { opacity: 0, duration: 1.0, ease: 'power1.in' }, 1.7);
       }
 
       // Phase 2 (~0.15 -> ~0.85): parts materialise compressed on the motor
@@ -346,26 +350,31 @@ export default function ExplodedView({ layout, parts, onSelectPart }: Props) {
     >
       <div ref={pinRef} className="explode-pin relative -mt-16 h-screen">
         <div className="scene-inner absolute inset-0 overflow-hidden">
-          {/* stage column: stage + heading + hint, vertically centred
-              in the area below the navbar */}
+          {/* stage column: the stage is centred in the lower area (below
+              the hero copy); heading + hint hang below it without
+              affecting the centring */}
           <div
             id="part"
-            className="absolute inset-x-0 bottom-0 top-16 flex flex-col items-center justify-center px-3 sm:px-8"
+            className="absolute inset-x-0 bottom-0 top-[34%] flex items-center justify-center px-3 sm:px-8"
           >
-            <div
-              ref={stageRef}
-              data-ready={isReady ? 'true' : 'false'}
-              className="explode-stage relative w-full max-w-5xl overflow-hidden rounded-2xl border border-[#141414]/10 bg-[#F7F7F5]"
-              style={{ aspectRatio: `${region.w} / ${region.h}`, containerType: 'size' }}
-            >
-              {stageContent}
+            <div className="relative w-full max-w-5xl">
+              <div
+                ref={stageRef}
+                data-ready={isReady ? 'true' : 'false'}
+                className="explode-stage relative w-full overflow-hidden rounded-2xl border border-[#141414]/10 bg-[#F7F7F5]"
+                style={{ aspectRatio: `${region.w} / ${region.h}`, containerType: 'size' }}
+              >
+                {stageContent}
+              </div>
+              <div className="absolute inset-x-0 top-full mt-5 flex flex-col items-center gap-3">
+                {heading}
+                {hint}
+              </div>
             </div>
-            <div className="mt-5 w-full max-w-5xl px-2">{heading}</div>
-            {hint}
           </div>
 
           {/* hero copy — fades/slides out during phase 1 */}
-          <div className="hero-copy pointer-events-none absolute inset-x-0 top-[13%] flex flex-col items-center px-4 text-center">
+          <div className="hero-copy pointer-events-none absolute inset-x-0 top-[5%] flex flex-col items-center px-4 text-center">
             <p className="rounded-full border border-[#141414]/15 bg-white/60 px-4 py-1.5 text-xs font-bold uppercase tracking-[0.25em] text-[#F07A1A]">
               Bengkel spesialis matic
             </p>
@@ -373,10 +382,10 @@ export default function ExplodedView({ layout, parts, onSelectPart }: Props) {
               Kenali motormu,{' '}
               <span className="text-[#F07A1A]">part demi part.</span>
             </h1>
-            <p className="mt-3 max-w-md text-sm text-[#141414]/70 sm:text-base">
+            <p className="mt-4 max-w-md text-sm text-[#141414]/70 sm:text-base">
               Scroll untuk membongkar motor dan cek harga tiap part.
             </p>
-            <div className="mt-5 flex flex-col items-center gap-1 text-[11px] font-bold uppercase tracking-[0.25em] text-[#141414]/50">
+            <div className="mt-8 flex flex-col items-center gap-1 text-[11px] font-bold uppercase tracking-[0.25em] text-[#141414]/50">
               Mulai bongkar
               <svg
                 viewBox="0 0 24 24"
