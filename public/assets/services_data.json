@@ -1,0 +1,61 @@
+{
+  "_catatan": "Semua layanan FIKTIF untuk demo portofolio.",
+  "layanan": [
+    {
+      "id": "servis_rutin",
+      "nama": "Servis Rutin",
+      "deskripsi": "Cek rem, setel CVT, cek kelistrikan",
+      "mulai": 75000,
+      "estimasi": "45 menit"
+    },
+    {
+      "id": "oli_gardan",
+      "nama": "Ganti Oli Mesin + Gardan",
+      "deskripsi": "Termasuk cek kebocoran",
+      "mulai": 65000,
+      "estimasi": "20 menit"
+    },
+    {
+      "id": "servis_cvt",
+      "nama": "Servis CVT",
+      "deskripsi": "Bersihkan CVT, cek v-belt & roller",
+      "mulai": 85000,
+      "estimasi": "1 jam"
+    },
+    {
+      "id": "tune_up",
+      "nama": "Tune-up & Bersih Injeksi",
+      "deskripsi": "Throttle body, injektor, setel ulang",
+      "mulai": 120000,
+      "estimasi": "1 jam"
+    },
+    {
+      "id": "kampas_rem",
+      "nama": "Ganti Kampas Rem",
+      "deskripsi": "Jasa pasang, depan/belakang",
+      "mulai": 25000,
+      "estimasi": "20 menit"
+    },
+    {
+      "id": "kelistrikan",
+      "nama": "Cek Kelistrikan & Aki",
+      "deskripsi": "Aki, kiprok, lampu, starter",
+      "mulai": 40000,
+      "estimasi": "30 menit"
+    },
+    {
+      "id": "overhaul",
+      "nama": "Turun Mesin / Overhaul",
+      "deskripsi": "Bongkar total, ganti part aus",
+      "mulai": 650000,
+      "estimasi": "2–3 hari"
+    },
+    {
+      "id": "cuci_motor",
+      "nama": "Cuci Motor",
+      "deskripsi": "Cuci bersih + semir ban",
+      "mulai": 20000,
+      "estimasi": "30 menit"
+    }
+  ]
+}

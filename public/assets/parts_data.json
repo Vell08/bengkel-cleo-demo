@@ -1,0 +1,337 @@
+{
+ "_catatan": "Semua nama, tipe dan harga FIKTIF untuk demo portofolio. Acuan kasar: skuter matic 110-125cc, Rupiah.",
+ "bengkel": {
+  "nama": "Bengkel Cleo Recing",
+  "wa": "6281234567899",
+  "wa_lokal": "081234567899"
+ },
+ "parts": [
+  {
+   "id": "kaki_depan",
+   "nama": "Paket Kaki-Kaki Depan",
+   "deskripsi": "Shock depan, velg, ban, dan setang dengan spion.",
+   "tipe": [
+    {
+     "label": "Shock depan sepasang (standar)",
+     "harga": 450000
+    },
+    {
+     "label": "Shock depan sepasang (racing adjustable)",
+     "harga": 1200000
+    },
+    {
+     "label": "Velg depan 5 palang",
+     "harga": 650000
+    },
+    {
+     "label": "Ban depan 80/90-14 tubeless",
+     "harga": 230000
+    },
+    {
+     "label": "Setang + spion set",
+     "harga": 180000
+    }
+   ]
+  },
+  {
+   "id": "kaliper_rem",
+   "nama": "Kaliper Rem Depan",
+   "deskripsi": "Penjepit cakram rem depan.",
+   "tipe": [
+    {
+     "label": "Standar 1 piston",
+     "harga": 350000
+    },
+    {
+     "label": "Racing 2 piston",
+     "harga": 850000
+    },
+    {
+     "label": "Kampas rem depan",
+     "harga": 55000
+    }
+   ]
+  },
+  {
+   "id": "bodi_depan",
+   "nama": "Bodi Depan & Dek",
+   "deskripsi": "Cover depan, batok lampu, dan dek kaki.",
+   "tipe": [
+    {
+     "label": "Standar hitam doff",
+     "harga": 420000
+    },
+    {
+     "label": "Warna custom",
+     "harga": 650000
+    }
+   ]
+  },
+  {
+   "id": "bodi_tengah",
+   "nama": "Cover Samping Tengah",
+   "deskripsi": "Panel samping bagian tengah.",
+   "tipe": [
+    {
+     "label": "Standar",
+     "harga": 280000
+    },
+    {
+     "label": "Warna custom",
+     "harga": 450000
+    }
+   ]
+  },
+  {
+   "id": "windscreen",
+   "nama": "Windscreen",
+   "deskripsi": "Kaca depan pelindung angin.",
+   "tipe": [
+    {
+     "label": "Standar",
+     "harga": 120000
+    },
+    {
+     "label": "Tinggi (touring)",
+     "harga": 210000
+    }
+   ]
+  },
+  {
+   "id": "speedometer",
+   "nama": "Speedometer",
+   "deskripsi": "Panel indikator kecepatan.",
+   "tipe": [
+    {
+     "label": "Analog",
+     "harga": 350000
+    },
+    {
+     "label": "Digital",
+     "harga": 650000
+    }
+   ]
+  },
+  {
+   "id": "aki",
+   "nama": "Aki",
+   "deskripsi": "Aki kering 12V untuk starter dan kelistrikan.",
+   "tipe": [
+    {
+     "label": "Aki kering 12V 5Ah",
+     "harga": 230000
+    },
+    {
+     "label": "Aki kering premium 12V 5Ah",
+     "harga": 320000
+    }
+   ]
+  },
+  {
+   "id": "busi",
+   "nama": "Busi",
+   "deskripsi": "Pemercik api ruang bakar.",
+   "tipe": [
+    {
+     "label": "Standar",
+     "harga": 25000
+    },
+    {
+     "label": "Iridium",
+     "harga": 95000
+    }
+   ]
+  },
+  {
+   "id": "mesin",
+   "nama": "Mesin Komplit",
+   "deskripsi": "Blok mesin rekondisi, sudah dites.",
+   "tipe": [
+    {
+     "label": "Rekondisi 110cc",
+     "harga": 4800000
+    },
+    {
+     "label": "Rekondisi 125cc",
+     "harga": 5900000
+    }
+   ]
+  },
+  {
+   "id": "tutup_magnet",
+   "nama": "Tutup Magnet",
+   "deskripsi": "Cover sisi magnet mesin.",
+   "tipe": [
+    {
+     "label": "Tutup magnet",
+     "harga": 160000
+    },
+    {
+     "label": "Gasket tutup magnet",
+     "harga": 25000
+    }
+   ]
+  },
+  {
+   "id": "lampu_rem",
+   "nama": "Lampu Rem",
+   "deskripsi": "Lampu stop belakang.",
+   "tipe": [
+    {
+     "label": "Standar",
+     "harga": 145000
+    },
+    {
+     "label": "LED",
+     "harga": 230000
+    }
+   ]
+  },
+  {
+   "id": "jok",
+   "nama": "Jok",
+   "deskripsi": "Jok pengendara dan boncenger.",
+   "tipe": [
+    {
+     "label": "Standar",
+     "harga": 250000
+    },
+    {
+     "label": "Custom jahit",
+     "harga": 420000
+    }
+   ]
+  },
+  {
+   "id": "cvt_vbelt",
+   "nama": "CVT & V-Belt",
+   "deskripsi": "Sistem penggerak otomatis matic.",
+   "tipe": [
+    {
+     "label": "V-belt",
+     "harga": 110000
+    },
+    {
+     "label": "Roller set",
+     "harga": 60000
+    },
+    {
+     "label": "Paket CVT (belt + roller + kampas ganda)",
+     "harga": 550000
+    }
+   ]
+  },
+  {
+   "id": "shock_belakang",
+   "nama": "Shock Belakang",
+   "deskripsi": "Peredam kejut roda belakang.",
+   "tipe": [
+    {
+     "label": "Standar",
+     "harga": 280000
+    },
+    {
+     "label": "Tabung (adjustable)",
+     "harga": 650000
+    }
+   ]
+  },
+  {
+   "id": "rumah_filter",
+   "nama": "Rumah Filter Udara",
+   "deskripsi": "Kotak penutup saringan udara.",
+   "tipe": [
+    {
+     "label": "Rumah filter komplit",
+     "harga": 210000
+    }
+   ]
+  },
+  {
+   "id": "standar_samping",
+   "nama": "Standar Samping",
+   "deskripsi": "Penyangga motor saat parkir.",
+   "tipe": [
+    {
+     "label": "Standar samping",
+     "harga": 65000
+    },
+    {
+     "label": "Per standar",
+     "harga": 15000
+    }
+   ]
+  },
+  {
+   "id": "bodi_belakang",
+   "nama": "Bodi Belakang",
+   "deskripsi": "Cover samping belakang.",
+   "tipe": [
+    {
+     "label": "Standar",
+     "harga": 380000
+    },
+    {
+     "label": "Warna custom",
+     "harga": 600000
+    }
+   ]
+  },
+  {
+   "id": "knalpot",
+   "nama": "Knalpot",
+   "deskripsi": "Saluran dan peredam gas buang.",
+   "tipe": [
+    {
+     "label": "Standar",
+     "harga": 450000
+    },
+    {
+     "label": "Racing (tetap lolos uji suara)",
+     "harga": 1100000
+    }
+   ]
+  },
+  {
+   "id": "filter_udara",
+   "nama": "Filter Udara",
+   "deskripsi": "Saringan udara masuk mesin.",
+   "tipe": [
+    {
+     "label": "Standar",
+     "harga": 55000
+    },
+    {
+     "label": "Racing (bisa dicuci)",
+     "harga": 120000
+    }
+   ]
+  },
+  {
+   "id": "roda_belakang",
+   "nama": "Roda Belakang",
+   "deskripsi": "Velg dan ban belakang.",
+   "tipe": [
+    {
+     "label": "Velg belakang 5 palang",
+     "harga": 650000
+    },
+    {
+     "label": "Ban belakang 100/90-14 tubeless",
+     "harga": 290000
+    }
+   ]
+  },
+  {
+   "id": "spakbor_belakang",
+   "nama": "Spakbor Belakang",
+   "deskripsi": "Pelindung cipratan roda belakang.",
+   "tipe": [
+    {
+     "label": "Standar",
+     "harga": 85000
+    }
+   ]
+  }
+ ]
+}
