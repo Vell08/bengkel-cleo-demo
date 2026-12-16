@@ -1,4 +1,4 @@
-import { motorImage } from '../lib/data';
+import { motorCutoutImage } from '../lib/data';
 
 export default function Hero() {
   return (
@@ -27,9 +27,9 @@ export default function Hero() {
 
         <div className="relative mt-10 w-full max-w-3xl">
           <img
-            src={motorImage()}
+            src={motorCutoutImage()}
             alt="Motor matic utuh"
-            className="mx-auto w-full max-w-xl object-contain mix-blend-multiply"
+            className="mx-auto w-full max-w-xl object-contain"
             fetchPriority="high"
             draggable={false}
           />

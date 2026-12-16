@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { partImage } from '../lib/data';
+import { motorCutoutImage, partImage } from '../lib/data';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import Hero from './Hero';
 import type { LayoutData, MotorBBox, PartData } from '../types';
@@ -20,14 +20,18 @@ interface Props {
 const COMPRESSION = 0.5;
 const START_SCALE = 0.55;
 
+// Where motor_utuh_cutout.png sits on the original 2496x1664 canvas
+// (canvas x 222->2274, y 171->1504). Used to land the hero motor exactly
+// on the parts' coordinate frame when it flies into the stage.
+const CUTOUT = { x: 222, y: 171, w: 2052, h: 1333 };
+const CUTOUT_AR = CUTOUT.w / CUTOUT.h;
+
 export default function ExplodedView({ layout, parts, motorBBox, onSelectPart }: Props) {
   const reduced = useReducedMotion();
   const pinRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [isReady, setIsReady] = useState(false);
-
-  const [cw, ch] = layout.canvas;
 
   // Join layout geometry with part data; sort big -> small for stagger & layering.
   const items = useMemo(() => {
@@ -69,6 +73,8 @@ export default function ExplodedView({ layout, parts, motorBBox, onSelectPart }:
     m1.src = '/assets/webp/mekanik_pose1.webp';
     const m2 = new Image();
     m2.src = '/assets/webp/mekanik_pose2.webp';
+    const mc = new Image();
+    mc.src = motorCutoutImage();
   }, [layout]);
 
   useLayoutEffect(() => {
@@ -115,22 +121,55 @@ export default function ExplodedView({ layout, parts, motorBBox, onSelectPart }:
         stage.querySelectorAll<HTMLElement>('.explode-part-visual'),
       );
       const partEls = Array.from(stage.querySelectorAll<HTMLElement>('.explode-part'));
-      const motor = stage.querySelector<HTMLElement>('.motor-whole');
-      const heroCopy = pin.querySelectorAll<HTMLElement>('.hero-copy > *');
+      const heroCopyItems = pin.querySelectorAll<HTMLElement>('.hero-copy > *');
+      const heroCopy = pin.querySelector<HTMLElement>('.hero-copy');
       const heading = pin.querySelector<HTMLElement>('.scene-heading');
       const hint = pin.querySelector<HTMLElement>('.explode-hint');
+      const motorWrap = pin.querySelector<HTMLElement>('.motor-hero');
+      const motorImg = pin.querySelector<HTMLElement>('.motor-img');
+      const motorShadow = pin.querySelector<HTMLElement>('.motor-shadow');
+      const chrome = stage.querySelector<HTMLElement>('.stage-chrome');
+      const frame = stage.querySelector<HTMLElement>('.explode-frame');
 
-      // Hero motor: stays inside the stage box — scaled slightly DOWN about
-      // the stage centre (never larger, so nothing is ever clipped) and
-      // nudged up a touch for composition. The parts' compressed start
-      // positions use the same stage-centred mapping, so at ~15% they sit
-      // exactly on the motor before flying out.
-      const heroScale = 0.9;
-      const heroY = -stageBox.height * 0.05;
-      // transform origin = stage centre expressed in the motor img's own
-      // box (the img covers the full canvas; the stage shows `region`).
-      const originXPct = ((region.x + region.w / 2) / cw) * 100;
-      const originYPct = ((region.y + region.h / 2) / ch) * 100;
+      // Hero motor geometry: the cutout is centred horizontally below the
+      // hero copy — ~60% of viewport width on desktop (max 920px), ~92% on
+      // mobile — height-capped so the whole hero fits one viewport.
+      let dx = 0;
+      let dy = 0;
+      let dscale = 1;
+      if (motorWrap && motorImg && heroCopy) {
+        const innerW = innerRect.width;
+        const innerH = innerRect.height;
+        const copyBottom =
+          heroCopy.getBoundingClientRect().bottom - innerRect.top;
+        const availH = Math.max(80, innerH - copyBottom - 32);
+        const baseW =
+          innerW < 640 ? innerW * 0.92 : Math.min(innerW * 0.6, 920);
+        const heroH = Math.min(baseW / CUTOUT_AR, availH);
+        const heroW = heroH * CUTOUT_AR;
+        const heroCX = innerW / 2;
+        const heroTop =
+          copyBottom + 16 + Math.max(0, (availH - heroH) / 2);
+        const heroCY = heroTop + heroH / 2;
+        motorWrap.style.left = `${heroCX - heroW / 2}px`;
+        motorWrap.style.top = `${heroTop}px`;
+        motorWrap.style.width = `${heroW}px`;
+
+        // Flight target = the cutout's rect mapped into the stage box, so
+        // the motor lands exactly on the parts' coordinate frame.
+        const tCX =
+          stageBox.left -
+          innerRect.left +
+          ((CUTOUT.x + CUTOUT.w / 2 - region.x) / region.w) * stageBox.width;
+        const tCY =
+          stageBox.top -
+          innerRect.top +
+          ((CUTOUT.y + CUTOUT.h / 2 - region.y) / region.h) * stageBox.height;
+        const tW = (CUTOUT.w / region.w) * stageBox.width;
+        dx = tCX - heroCX;
+        dy = tCY - heroCY;
+        dscale = tW / heroW;
+      }
 
       const timeline = gsap.timeline({
         defaults: { ease: 'power2.out' },
@@ -151,28 +190,31 @@ export default function ExplodedView({ layout, parts, motorBBox, onSelectPart }:
 
       // Phase 1 (0 -> ~0.15): hero copy fades/slides out; motor glides from
       // its hero size/position into the stage box.
-      if (heroCopy.length) {
+      if (heroCopyItems.length) {
         timeline.to(
-          heroCopy,
+          heroCopyItems,
           { opacity: 0, y: -48, duration: 1.4, ease: 'power2.in', stagger: 0.08 },
           0,
         );
       }
-      if (motor) {
-        gsap.set(motor, {
-          transformOrigin: `${originXPct}% ${originYPct}%`,
-          scale: heroScale,
+      if (motorImg) {
+        gsap.set(motorImg, {
+          transformOrigin: '50% 50%',
           x: 0,
-          y: heroY,
+          y: 0,
+          scale: 1,
         });
         timeline.to(
-          motor,
-          { scale: 1, x: 0, y: 0, duration: 1.5, ease: 'power2.inOut' },
+          motorImg,
+          { x: dx, y: dy, scale: dscale, duration: 1.5, ease: 'power2.inOut' },
           0.1,
         );
         // Phase 2 start: assembled motor fades quickly (~0.1 progress) as
         // the parts start moving, so there is no long double image.
-        timeline.to(motor, { opacity: 0, duration: 1.0, ease: 'power1.in' }, 1.7);
+        timeline.to(motorImg, { opacity: 0, duration: 1.0, ease: 'power1.in' }, 1.7);
+      }
+      if (motorShadow) {
+        timeline.to(motorShadow, { opacity: 0, duration: 1.0, ease: 'power1.in' }, 1.55);
       }
 
       // Phase 2 (~0.15 -> ~0.85): parts materialise compressed on the motor
@@ -218,6 +260,14 @@ export default function ExplodedView({ layout, parts, motorBBox, onSelectPart }:
       if (hint) {
         timeline.fromTo(hint, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 1.2 }, 8.7);
       }
+      // Stage chrome (bg + border) and dashed frame fade in once the parts
+      // have mostly exploded — the hero state shows no stage box.
+      if (chrome) {
+        timeline.fromTo(chrome, { opacity: 0 }, { opacity: 1, duration: 1.4 }, 7.2);
+      }
+      if (frame) {
+        timeline.fromTo(frame, { opacity: 0 }, { opacity: 1, duration: 1.2 }, 8.6);
+      }
     };
 
     build();
@@ -245,23 +295,13 @@ export default function ExplodedView({ layout, parts, motorBBox, onSelectPart }:
 
   const stageContent = (
     <>
-      {/* assembled motor — the only motor_utuh on the page (motion mode) */}
-      {!reduced && (
-        <img
-          src="/assets/webp/motor_utuh.webp"
-          alt="Motor utuh"
-          className="motor-whole absolute mix-blend-multiply"
-          style={
-            {
-              left: `${(-region.x / region.w) * 100}cqw`,
-              top: `${(-region.y / region.h) * 100}cqh`,
-              width: `${(cw / region.w) * 100}cqw`,
-              height: `${(ch / region.h) * 100}cqh`,
-            } as CSSProperties
-          }
-          draggable={false}
-        />
-      )}
+      {/* stage chrome (bg + border) — invisible during the hero state,
+          fades in once the parts are exploded (motion) / always visible
+          in reduced mode via .rm override */}
+      <div
+        className="stage-chrome pointer-events-none absolute inset-0 rounded-2xl border border-[#141414]/10 bg-[#F7F7F5] opacity-0"
+        aria-hidden="true"
+      />
 
       {/* dashed frame guides */}
       <div
@@ -344,7 +384,7 @@ export default function ExplodedView({ layout, parts, motorBBox, onSelectPart }:
         >
           <div className="mx-auto w-full max-w-5xl">
             <div
-              className="explode-stage relative w-full overflow-hidden rounded-2xl border border-[#141414]/10 bg-[#F7F7F5]"
+              className="explode-stage relative w-full overflow-hidden"
               style={{ aspectRatio: `${region.w} / ${region.h}`, containerType: 'size' }}
               data-ready="true"
             >
@@ -371,6 +411,22 @@ export default function ExplodedView({ layout, parts, motorBBox, onSelectPart }:
     >
       <div ref={pinRef} className="explode-pin relative -mt-16 h-screen">
         <div className="scene-inner absolute inset-0 overflow-hidden">
+          {/* hero motor — transparent cutout, sized/centred by JS and
+              flown into the stage by GSAP. Painted first so the stage,
+              parts and hero copy sit above it. */}
+          <div
+            className="motor-hero pointer-events-none absolute left-0 top-0"
+            style={{ aspectRatio: `${CUTOUT.w} / ${CUTOUT.h}` }}
+          >
+            <div className="motor-shadow absolute" aria-hidden="true" />
+            <img
+              src={motorCutoutImage()}
+              alt="Motor matic utuh"
+              className="motor-img absolute inset-0 block h-full w-full"
+              draggable={false}
+            />
+          </div>
+
           {/* stage column: heading + hint sit ABOVE the stage inside the
               pinned area; wrap width is computed in JS so stage + labels
               always fit below the 64px navbar and above the next section */}
@@ -389,7 +445,7 @@ export default function ExplodedView({ layout, parts, motorBBox, onSelectPart }:
               <div
                 ref={stageRef}
                 data-ready={isReady ? 'true' : 'false'}
-                className="explode-stage relative w-full overflow-hidden rounded-2xl border border-[#141414]/10 bg-[#F7F7F5]"
+                className="explode-stage relative w-full overflow-hidden"
                 style={{ aspectRatio: `${region.w} / ${region.h}`, containerType: 'size' }}
               >
                 {stageContent}

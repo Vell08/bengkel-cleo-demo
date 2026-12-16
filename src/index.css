@@ -51,9 +51,27 @@ body {
   border-radius: 4px;
 }
 
+/* ---- Hero motor (cutout) + ground shadow ---- */
+.motor-hero {
+  z-index: 0;
+}
+.motor-shadow {
+  left: 12%;
+  right: 12%;
+  bottom: 0.5%;
+  height: 9%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(20, 20, 20, 0.32),
+    rgba(20, 20, 20, 0) 68%
+  );
+  filter: blur(10px);
+  border-radius: 50%;
+}
+
 /* ---- Reduced motion: static exploded state ---- */
-.rm .motor-whole {
-  display: none;
+.rm .stage-chrome {
+  opacity: 1;
 }
 .rm .explode-hint {
   opacity: 1;

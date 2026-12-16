@@ -29,3 +29,4 @@ export const partImage = (id: string) => `/assets/webp/${id}.webp`;
 export const mechanicImage = (pose: 1 | 2) =>
   `/assets/webp/mekanik_pose${pose}.webp`;
 export const motorImage = () => '/assets/webp/motor_utuh.webp';
+export const motorCutoutImage = () => '/assets/webp/motor_utuh_cutout.webp';
