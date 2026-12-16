@@ -76,11 +76,22 @@ menggunakan `prefers-reduced-motion` — berguna untuk review.
   exploded.
 - Hanya font Plus Jakarta Sans (Google Fonts, `display=swap`).
 
+## Screenshot
+
+Hasil capture Playwright di `screenshots/` (360 / 768 / 1440 px):
+
+| Hero | Exploded (selesai) | Modal part | Services |
+|---|---|---|---|
+| `hero-*.png` | `exploded-*.png` | `modal-*.png` | `services-*.png` |
+
+Generate ulang: `npm run preview` lalu `node scripts/screenshots.mjs`
+(perlu `npm i -D playwright && npx playwright install chromium`).
+
 ## Deploy
 
-Build statis → deploy ke Vercel:
+Build statis → deploy ke Vercel (output directory: `dist`):
 
 ```bash
 npm run build
-npx vercel deploy --prod dist   # atau hubungkan repo ke Vercel, output: dist
+npx vercel        # login dulu via `npx vercel login`
 ```

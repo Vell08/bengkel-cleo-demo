@@ -17,7 +17,7 @@ export default function Navbar({ bengkelNama, onWa }: Props) {
       <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-8">
         <a href="#top" className="flex items-center gap-2">
           <span className="grid h-9 w-9 place-items-center rounded-lg bg-[#F07A1A] text-[#141414]">
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="24" height="24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4 2.6-2.6Z" />
             </svg>
           </span>

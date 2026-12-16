@@ -51,6 +51,13 @@ export default function ExplodedView({ layout, parts, onSelectPart }: Props) {
     const stage = stageRef.current;
     if (!pin || !stage) return;
 
+    // GSAP animates scale/opacity on the inner visual only — it writes
+    // inline `translate`/`transform` props, which would clobber the
+    // var-driven `translate` on the button. The flight itself is driven by
+    // animating the --fx/--fy custom properties on the button.
+    const visualEls = Array.from(
+      stage.querySelectorAll<HTMLElement>('.explode-part-visual'),
+    );
     const partEls = Array.from(stage.querySelectorAll<HTMLElement>('.explode-part'));
     const motor = stage.querySelector<HTMLElement>('.motor-whole');
     const hint = stage.querySelector<HTMLElement>('.explode-hint');
@@ -86,9 +93,8 @@ export default function ExplodedView({ layout, parts, onSelectPart }: Props) {
     const n = items.length;
     const firstStart = 1.5;
     const lastStart = 8.0;
-    partEls.forEach((el, i) => {
-      const it = items[i];
-      if (!it) return;
+    items.forEach((it) => {
+      const i = it.order;
       const { lp } = it;
       const cx = ((lp.x + lp.w / 2) / cw) * 100; // stage center offset, % of width
       const cy = ((lp.y + lp.h / 2) / ch) * 100; // % of height
@@ -97,21 +103,23 @@ export default function ExplodedView({ layout, parts, onSelectPart }: Props) {
           ? firstStart
           : firstStart + ((lastStart - firstStart) * it.order) / (n - 1);
       tl.fromTo(
-        el,
+        partEls[i],
         {
           '--fx': `${50 - cx}cqw`,
           '--fy': `${50 - cy}cqh`,
-          scale: 0.3,
-          opacity: 0,
         },
         {
           '--fx': '0cqw',
           '--fy': '0cqh',
-          scale: 1,
-          opacity: 1,
           duration: 1.6,
           ease: 'back.out(1.4)',
         },
+        t,
+      );
+      tl.fromTo(
+        visualEls[i],
+        { scale: 0.3, opacity: 0 },
+        { scale: 1, opacity: 1, duration: 1.6, ease: 'back.out(1.4)' },
         t,
       );
     });
@@ -150,7 +158,7 @@ export default function ExplodedView({ layout, parts, onSelectPart }: Props) {
       </div>
 
       {/* pinned stage */}
-      <div ref={pinRef} className="px-3 sm:px-8">
+      <div ref={pinRef} className="explode-pin px-3 sm:px-8">
         <div
           ref={stageRef}
           data-ready={isReady || reduced ? 'true' : 'false'}
@@ -192,30 +200,29 @@ export default function ExplodedView({ layout, parts, onSelectPart }: Props) {
               tabIndex={isReady || reduced ? 0 : -1}
               onClick={() => onSelectPart(data)}
             >
-              <img
-                src={partImage(lp.id)}
-                alt=""
-                draggable={false}
-                className="pointer-events-none absolute transition duration-200 group-hover:-translate-y-1 group-hover:drop-shadow-[0_6px_12px_rgba(240,122,26,0.45)]"
-                style={{
-                  left: 'var(--padx)',
-                  top: 'var(--pady)',
-                  width: 'var(--w)',
-                  height: 'var(--h)',
-                  objectFit: 'contain',
-                }}
-              />
-              {/* hover outline glow */}
               <span
-                className="pointer-events-none absolute rounded-md opacity-0 ring-2 ring-[#F07A1A] transition duration-200 group-hover:opacity-100"
-                style={{
-                  left: 'var(--padx)',
-                  top: 'var(--pady)',
-                  width: 'var(--w)',
-                  height: 'var(--h)',
-                }}
-                aria-hidden="true"
-              />
+                className="explode-part-visual pointer-events-none absolute block"
+                style={
+                  {
+                    left: 'var(--padx)',
+                    top: 'var(--pady)',
+                    width: 'var(--w)',
+                    height: 'var(--h)',
+                  } as CSSProperties
+                }
+              >
+                <img
+                  src={partImage(lp.id)}
+                  alt=""
+                  draggable={false}
+                  className="absolute inset-0 h-full w-full object-contain transition duration-200 group-hover:-translate-y-1 group-hover:drop-shadow-[0_6px_12px_rgba(240,122,26,0.45)]"
+                />
+                {/* hover outline glow */}
+                <span
+                  className="absolute inset-0 rounded-md opacity-0 ring-2 ring-[#F07A1A] transition duration-200 group-hover:opacity-100"
+                  aria-hidden="true"
+                />
+              </span>
             </button>
           ))}
 

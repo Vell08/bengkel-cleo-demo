@@ -42,6 +42,8 @@ export default function Hero() {
           Mulai bongkar
           <svg
             viewBox="0 0 24 24"
+            width="24"
+            height="24"
             className="scroll-hint-chevron h-5 w-5"
             fill="none"
             stroke="currentColor"
