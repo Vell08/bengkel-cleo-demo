@@ -62,8 +62,16 @@ di atas background off-white `#F7F7F5`.
 pratinjau pesan (event `demo-wa` → `<DemoBubble/>`) alih-alih membuka `wa.me`.
 Set `false` untuk membuka `https://wa.me/{nomor}?text=...` di tab baru.
 
-Tambahan: `?motion=full` di URL memaksa animasi scroll aktif meskipun browser
-menggunakan `prefers-reduced-motion` — berguna untuk review.
+Tambahan: `?motion=1` (alias `?motion=full`) di URL memaksa animasi scroll
+aktif meskipun browser menggunakan `prefers-reduced-motion` — berguna untuk
+review dan rekaman. Contoh: `/?motion=1`.
+
+## Rekaman exploded view
+
+`recordings/exploded-view.gif` (dan `.mp4`) — pin + scrub GSAP
+`motor_utuh` → part terbang, termasuk scroll balik (reassemble).
+Generate ulang: `npm run preview` lalu `node scripts/record-gif.mjs`,
+konversi dengan `ffmpeg-static` (`node_modules/ffmpeg-static/ffmpeg.exe`).
 
 ## Aksesibilitas & performa
 

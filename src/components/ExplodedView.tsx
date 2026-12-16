@@ -33,6 +33,23 @@ export default function ExplodedView({ layout, parts, onSelectPart }: Props) {
       .map((x, i) => ({ ...x, order: i }));
   }, [layout, parts]);
 
+  // Visible region = bounding box of all parts + ~2% padding, in canvas px.
+  // The stage aspect ratio matches this region so cqw/cqh stay proportional.
+  const region = useMemo(() => {
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (const lp of layout.parts) {
+      x0 = Math.min(x0, lp.x);
+      y0 = Math.min(y0, lp.y);
+      x1 = Math.max(x1, lp.x + lp.w);
+      y1 = Math.max(y1, lp.y + lp.h);
+    }
+    const pad = Math.round(Math.max(x1 - x0, y1 - y0) * 0.02);
+    return { x: x0 - pad, y: y0 - pad, w: x1 - x0 + pad * 2, h: y1 - y0 + pad * 2 };
+  }, [layout]);
+
   // Preload all part + mechanic images once data is known.
   useEffect(() => {
     for (const id of layout.parts.map((p) => p.id)) {
@@ -60,7 +77,7 @@ export default function ExplodedView({ layout, parts, onSelectPart }: Props) {
     );
     const partEls = Array.from(stage.querySelectorAll<HTMLElement>('.explode-part'));
     const motor = stage.querySelector<HTMLElement>('.motor-whole');
-    const hint = stage.querySelector<HTMLElement>('.explode-hint');
+    const hint = pin.querySelector<HTMLElement>('.explode-hint');
     const frame = stage.querySelector<HTMLElement>('.explode-frame');
 
     const tl = gsap.timeline({
@@ -96,8 +113,8 @@ export default function ExplodedView({ layout, parts, onSelectPart }: Props) {
     items.forEach((it) => {
       const i = it.order;
       const { lp } = it;
-      const cx = ((lp.x + lp.w / 2) / cw) * 100; // stage center offset, % of width
-      const cy = ((lp.y + lp.h / 2) / ch) * 100; // % of height
+      const cx = ((lp.x + lp.w / 2 - region.x) / region.w) * 100;
+      const cy = ((lp.y + lp.h / 2 - region.y) / region.h) * 100;
       const t =
         n === 1
           ? firstStart
@@ -138,9 +155,10 @@ export default function ExplodedView({ layout, parts, onSelectPart }: Props) {
       ScrollTrigger.refresh();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reduced, items, cw, ch]);
+  }, [reduced, items, region]);
 
-  const pct = (v: number, total: number) => (v / total) * 100;
+  const pctX = (v: number) => ((v - region.x) / region.w) * 100;
+  const pctY = (v: number) => ((v - region.y) / region.h) * 100;
 
   return (
     <section
@@ -163,13 +181,21 @@ export default function ExplodedView({ layout, parts, onSelectPart }: Props) {
           ref={stageRef}
           data-ready={isReady || reduced ? 'true' : 'false'}
           className="explode-stage relative mx-auto w-full max-w-5xl overflow-hidden rounded-2xl border border-[#141414]/10 bg-[#F7F7F5]"
-          style={{ aspectRatio: '3 / 2', containerType: 'size' }}
+          style={{ aspectRatio: `${region.w} / ${region.h}`, containerType: 'size' }}
         >
-          {/* assembled motor */}
+          {/* assembled motor — full canvas mapped onto the cropped region */}
           <img
             src="/assets/webp/motor_utuh.webp"
             alt="Motor utuh"
-            className="motor-whole absolute inset-0 h-full w-full object-fill mix-blend-multiply"
+            className="motor-whole absolute mix-blend-multiply"
+            style={
+              {
+                left: `${(-region.x / region.w) * 100}cqw`,
+                top: `${(-region.y / region.h) * 100}cqh`,
+                width: `${(cw / region.w) * 100}cqw`,
+                height: `${(ch / region.h) * 100}cqh`,
+              } as CSSProperties
+            }
             draggable={false}
           />
 
@@ -187,12 +213,12 @@ export default function ExplodedView({ layout, parts, onSelectPart }: Props) {
               className="explode-part group absolute"
               style={
                 {
-                  '--x': `${pct(lp.x, cw)}cqw`,
-                  '--y': `${pct(lp.y, ch)}cqh`,
-                  '--w': `${pct(lp.w, cw)}cqw`,
-                  '--h': `${pct(lp.h, ch)}cqh`,
-                  '--padx': `max(0px, calc((44px - ${pct(lp.w, cw)}cqw) / 2))`,
-                  '--pady': `max(0px, calc((44px - ${pct(lp.h, ch)}cqh) / 2))`,
+                  '--x': `${pctX(lp.x)}cqw`,
+                  '--y': `${pctY(lp.y)}cqh`,
+                  '--w': `${(lp.w / region.w) * 100}cqw`,
+                  '--h': `${(lp.h / region.h) * 100}cqh`,
+                  '--padx': `max(0px, calc((44px - ${(lp.w / region.w) * 100}cqw) / 2))`,
+                  '--pady': `max(0px, calc((44px - ${(lp.h / region.h) * 100}cqh) / 2))`,
                   zIndex: order + 1,
                 } as CSSProperties
               }
@@ -226,12 +252,13 @@ export default function ExplodedView({ layout, parts, onSelectPart }: Props) {
             </button>
           ))}
 
-          {/* hint */}
-          <div className="explode-hint pointer-events-none absolute inset-x-0 bottom-4 flex justify-center opacity-0">
-            <span className="rounded-full bg-[#141414] px-4 py-2 text-xs font-bold text-[#F7F7F5] sm:text-sm">
-              Klik part untuk lihat harga
-            </span>
-          </div>
+        </div>
+
+        {/* hint */}
+        <div className="explode-hint mt-4 flex justify-center opacity-0">
+          <span className="rounded-full bg-[#141414] px-4 py-2 text-xs font-bold text-[#F7F7F5] sm:text-sm">
+            Klik part untuk lihat harga
+          </span>
         </div>
       </div>
     </section>

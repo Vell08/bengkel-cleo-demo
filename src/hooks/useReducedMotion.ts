@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 
-// `?motion=full` forces animations on — useful for reviewing the
-// scroll animation in browsers/emulators stuck on reduced-motion.
-const forceFull =
-  typeof window !== 'undefined' &&
-  new URLSearchParams(window.location.search).get('motion') === 'full';
+// `?motion=1` (or `full`/`true`) forces animations on — useful for reviewing
+// the scroll animation in browsers/emulators stuck on reduced-motion.
+const motionParam =
+  typeof window !== 'undefined'
+    ? new URLSearchParams(window.location.search).get('motion')
+    : null;
+const forceFull = motionParam === '1' || motionParam === 'full' || motionParam === 'true';
 
 export function useReducedMotion(): boolean {
   const [reduced, setReduced] = useState(

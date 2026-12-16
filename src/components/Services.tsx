@@ -81,7 +81,7 @@ export default function Services({ services, bengkelNama, onWa }: Props) {
               ref={pose1Ref}
               src={mechanicImage(1)}
               alt="Mekanik menunjukkan part"
-              className="absolute inset-0 m-auto h-full w-auto max-w-full object-contain"
+              className={`absolute inset-0 m-auto h-full w-auto max-w-full object-contain ${reduced ? 'hidden' : ''}`}
               loading="lazy"
               draggable={false}
             />
@@ -89,7 +89,7 @@ export default function Services({ services, bengkelNama, onWa }: Props) {
               ref={pose2Ref}
               src={mechanicImage(2)}
               alt="Mekanik menunjuk layanan"
-              className="absolute inset-0 m-auto h-full w-auto max-w-full object-contain opacity-0"
+              className={`absolute inset-0 m-auto h-full w-auto max-w-full object-contain ${reduced ? '' : 'opacity-0'}`}
               loading="lazy"
               draggable={false}
             />
