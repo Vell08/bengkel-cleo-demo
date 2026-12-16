@@ -10,13 +10,12 @@ for (const vp of cases) {
   const page = await browser.newPage({ viewport: { width: vp.w, height: vp.h } });
   await page.goto('http://localhost:4173/?motion=1', { waitUntil: 'networkidle' });
   await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; });
-  const spacer = await page.$('.pin-spacer');
   const geom = await page.evaluate(() => {
-    const sp = document.querySelector('.pin-spacer');
-    const pin = document.querySelector('.explode-pin');
+    const tr = document.querySelector('.scene-track');
+    const st = tr.querySelector('.sticky');
     return {
-      top: sp.getBoundingClientRect().top + window.scrollY,
-      scrub: sp.offsetHeight - pin.offsetHeight,
+      top: tr.getBoundingClientRect().top + window.scrollY,
+      scrub: tr.offsetHeight - st.offsetHeight,
     };
   });
   for (const pct of [0, 15, 50, 100]) {

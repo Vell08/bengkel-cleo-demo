@@ -20,13 +20,13 @@ for (const { w, h, tag } of cases) {
   await page.waitForTimeout(700);
 
   const geom = await page.evaluate(() => {
-    const el = document.querySelector('.explode-pin');
-    const sp = el.closest('.pin-spacer');
+    const el = document.querySelector('.scene-track');
+    const sp = el;
     const sec = document.querySelector('#layanan');
     const sr = sec.getBoundingClientRect();
     return {
       top: sp.getBoundingClientRect().top + window.scrollY,
-      scrub: sp.offsetHeight - el.offsetHeight,
+      scrub: sp.offsetHeight - el.querySelector('.sticky').offsetHeight,
       swapStart: sr.top + window.scrollY - 0.7 * window.innerHeight,
       swapDist: sr.height * 0.08,
     };

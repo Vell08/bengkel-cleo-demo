@@ -13,9 +13,9 @@ for (const { w, h, tag } of cases) {
   await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; });
   await page.waitForTimeout(500);
   const geom = await page.evaluate(() => {
-    const sp = document.querySelector('.pin-spacer');
-    const pin = document.querySelector('.explode-pin');
-    return { top: sp.getBoundingClientRect().top + scrollY, scrub: sp.offsetHeight - pin.offsetHeight };
+    const tr = document.querySelector('.scene-track');
+    const st = tr.querySelector('.sticky');
+    return { top: tr.getBoundingClientRect().top + scrollY, scrub: tr.offsetHeight - st.offsetHeight };
   });
   for (const pct of [0, 50, 100]) {
     await page.evaluate(([t, s, f]) => scrollTo({ top: t + s * f, behavior: 'instant' }), [geom.top, geom.scrub, pct / 100]);

@@ -10,9 +10,7 @@ for (const vp of viewports) {
   const page = await browser.newPage({ viewport: { width: vp.w, height: vp.h } });
   await page.goto('http://localhost:4173/?motion=1', { waitUntil: 'networkidle' });
   await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; });
-  const pin = page.locator('#part').locator('xpath=ancestor::*[contains(@class,"pin-spacer")]').first();
-  // find the pinned element via spacer
-  const spacer = await page.$('.pin-spacer');
+  const spacer = await page.$('.scene-track');
   const pinH = await spacer.evaluate((el) => el.getBoundingClientRect().height);
   const scrollDist = pinH - vp.h;
   for (const pct of [0, 50, 100]) {
@@ -23,7 +21,7 @@ for (const vp of viewports) {
     await page.waitForTimeout(700);
     const m = await page.evaluate(() => {
       const stage = document.querySelector('.explode-stage');
-      const motor = document.querySelector('.motor-whole img, .motor-whole');
+      const motor = document.querySelector('.motor-img');
       const heading = document.querySelector('.scene-heading');
       const hint = document.querySelector('.explode-hint');
       const r = (el) => el ? el.getBoundingClientRect() : null;

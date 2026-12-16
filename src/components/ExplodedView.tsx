@@ -28,7 +28,7 @@ const CUTOUT_AR = CUTOUT.w / CUTOUT.h;
 
 export default function ExplodedView({ layout, parts, motorBBox, onSelectPart }: Props) {
   const reduced = useReducedMotion();
-  const pinRef = useRef<HTMLDivElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const buildRef = useRef<() => void>(() => {});
@@ -120,16 +120,15 @@ export default function ExplodedView({ layout, parts, motorBBox, onSelectPart }:
 
   useLayoutEffect(() => {
     if (reduced) return;
-    const pin = pinRef.current;
+    const track = trackRef.current;
     const stage = stageRef.current;
-    if (!pin || !stage) return;
+    if (!track || !stage) return;
 
-    let tl: gsap.core.Timeline | null = null;
+    let ctx: gsap.Context | null = null;
     let resizeTimer: ReturnType<typeof setTimeout> | undefined;
-    let lastSig = '';
 
     const build = () => {
-      const inner = pin.querySelector<HTMLElement>('.scene-inner');
+      const inner = track.querySelector<HTMLElement>('.scene-inner');
       const innerRect = inner?.getBoundingClientRect();
       if (!innerRect || innerRect.width === 0) return;
 
@@ -151,20 +150,6 @@ export default function ExplodedView({ layout, parts, motorBBox, onSelectPart }:
       const stageBox = stage.getBoundingClientRect();
       if (stageBox.width === 0) return;
 
-      // Skip the kill/recreate if nothing that feeds the timeline changed —
-      // rebuilding releases the pin for a frame, which is visible as a jump.
-      const heroCopyEl = pin.querySelector<HTMLElement>('.hero-copy');
-      const copyBottom = heroCopyEl
-        ? heroCopyEl.getBoundingClientRect().bottom - innerRect.top
-        : 0;
-      const sig = `${innerRect.width}x${innerRect.height}|${stageBox.width}x${stageBox.height}|${copyBottom}`;
-      if (sig === lastSig && tl) return;
-      lastSig = sig;
-
-      tl?.scrollTrigger?.kill();
-      tl?.kill();
-      tl = null;
-
       // GSAP animates scale/opacity on the inner visual only — it writes
       // inline `translate`/`transform` props, which would clobber the
       // var-driven `translate` on the button. The flight itself is driven by
@@ -173,13 +158,13 @@ export default function ExplodedView({ layout, parts, motorBBox, onSelectPart }:
         stage.querySelectorAll<HTMLElement>('.explode-part-visual'),
       );
       const partEls = Array.from(stage.querySelectorAll<HTMLElement>('.explode-part'));
-      const heroCopyItems = pin.querySelectorAll<HTMLElement>('.hero-copy > *');
-      const heroCopy = heroCopyEl;
-      const heading = pin.querySelector<HTMLElement>('.scene-heading');
-      const hint = pin.querySelector<HTMLElement>('.explode-hint');
-      const motorWrap = pin.querySelector<HTMLElement>('.motor-hero');
-      const motorImg = pin.querySelector<HTMLElement>('.motor-img');
-      const motorShadow = pin.querySelector<HTMLElement>('.motor-shadow');
+      const heroCopyItems = track.querySelectorAll<HTMLElement>('.hero-copy > *');
+      const heroCopy = track.querySelector<HTMLElement>('.hero-copy');
+      const heading = track.querySelector<HTMLElement>('.scene-heading');
+      const hint = track.querySelector<HTMLElement>('.explode-hint');
+      const motorWrap = track.querySelector<HTMLElement>('.motor-hero');
+      const motorImg = track.querySelector<HTMLElement>('.motor-img');
+      const motorShadow = track.querySelector<HTMLElement>('.motor-shadow');
       const chrome = stage.querySelector<HTMLElement>('.stage-chrome');
       const frame = stage.querySelector<HTMLElement>('.explode-frame');
 
@@ -223,51 +208,72 @@ export default function ExplodedView({ layout, parts, motorBBox, onSelectPart }:
         dscale = tW / heroW;
       }
 
+      // ONE timeline, ONE ScrollTrigger (scrub, NO pin — the sticky child
+      // handles pinning in pure CSS). Every tween is fromTo with
+      // immediateRender:false so nothing renders before the playhead
+      // reaches it, and no property of an element is animated twice.
       const timeline = gsap.timeline({
         defaults: { ease: 'power2.out' },
         scrollTrigger: {
-          trigger: pin,
+          trigger: track,
           start: 'top top',
-          end: '+=280%',
-          pin: true,
+          end: 'bottom bottom',
           scrub: 0.6,
-          anticipatePin: 1,
-          invalidateOnRefresh: true,
           onUpdate: (self) => {
             const v = self.progress > 0.93;
             setIsReady((prev) => (prev === v ? prev : v));
           },
         },
       });
-      tl = timeline;
 
       // Phase 1 (0 -> ~0.15): hero copy fades/slides out; motor glides from
       // its hero size/position into the stage box.
       if (heroCopyItems.length) {
-        timeline.to(
+        timeline.fromTo(
           heroCopyItems,
-          { opacity: 0, y: -48, duration: 1.4, ease: 'power2.in', stagger: 0.08 },
+          { opacity: 1, y: 0 },
+          {
+            opacity: 0,
+            y: -48,
+            duration: 1.4,
+            ease: 'power2.in',
+            stagger: 0.08,
+            immediateRender: false,
+          },
           0,
         );
       }
       if (motorImg) {
-        gsap.set(motorImg, {
-          transformOrigin: '50% 50%',
-          x: 0,
-          y: 0,
-          scale: 1,
-        });
-        timeline.to(
+        gsap.set(motorImg, { transformOrigin: '50% 50%' });
+        timeline.fromTo(
           motorImg,
-          { x: dx, y: dy, scale: dscale, duration: 1.5, ease: 'power2.inOut' },
+          { x: 0, y: 0, scale: 1 },
+          {
+            x: dx,
+            y: dy,
+            scale: dscale,
+            duration: 1.5,
+            ease: 'power2.inOut',
+            immediateRender: false,
+          },
           0.1,
         );
         // Phase 2 start: assembled motor fades quickly (~0.1 progress) as
         // the parts start moving, so there is no long double image.
-        timeline.to(motorImg, { opacity: 0, duration: 1.0, ease: 'power1.in' }, 1.7);
+        timeline.fromTo(
+          motorImg,
+          { opacity: 1 },
+          { opacity: 0, duration: 1.0, ease: 'power1.in', immediateRender: false },
+          1.7,
+        );
       }
       if (motorShadow) {
-        timeline.to(motorShadow, { opacity: 0, duration: 1.0, ease: 'power1.in' }, 1.55);
+        timeline.fromTo(
+          motorShadow,
+          { opacity: 1 },
+          { opacity: 0, duration: 1.0, ease: 'power1.in', immediateRender: false },
+          1.55,
+        );
       }
 
       // Phase 2 (~0.15 -> ~0.85): parts materialise compressed on the motor
@@ -290,45 +296,79 @@ export default function ExplodedView({ layout, parts, motorBBox, onSelectPart }:
         timeline.fromTo(
           partEls[i],
           { '--fx': `${sx}cqw`, '--fy': `${sy}cqh` },
-          { '--fx': '0cqw', '--fy': '0cqh', duration: 1.5, ease: 'back.out(1.4)' },
+          {
+            '--fx': '0cqw',
+            '--fy': '0cqh',
+            duration: 1.5,
+            ease: 'back.out(1.4)',
+            immediateRender: false,
+          },
           t,
         );
         timeline.fromTo(
           visualEls[i],
           { scale: START_SCALE, opacity: 0 },
-          { scale: 1, opacity: 1, duration: 1.5, ease: 'back.out(1.4)' },
+          {
+            scale: 1,
+            opacity: 1,
+            duration: 1.5,
+            ease: 'back.out(1.4)',
+            immediateRender: false,
+          },
           t,
         );
       });
 
-      // Phase 3 (~0.85 -> 1): heading + hint fade/slide in.
+      // Phase 3 (~0.85 -> 1): heading + hint fade/slide in; stage chrome
+      // and dashed frame fade in once the parts have mostly exploded.
       if (heading) {
         timeline.fromTo(
           heading,
           { opacity: 0, y: 20 },
-          { opacity: 1, y: 0, duration: 1.3 },
+          { opacity: 1, y: 0, duration: 1.3, immediateRender: false },
           8.5,
         );
       }
       if (hint) {
-        timeline.fromTo(hint, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 1.2 }, 8.7);
+        timeline.fromTo(
+          hint,
+          { opacity: 0, y: 12 },
+          { opacity: 1, y: 0, duration: 1.2, immediateRender: false },
+          8.7,
+        );
       }
-      // Stage chrome (bg + border) and dashed frame fade in once the parts
-      // have mostly exploded — the hero state shows no stage box.
       if (chrome) {
-        timeline.fromTo(chrome, { opacity: 0 }, { opacity: 1, duration: 1.4 }, 7.2);
+        timeline.fromTo(
+          chrome,
+          { opacity: 0 },
+          { opacity: 1, duration: 1.4, immediateRender: false },
+          7.2,
+        );
       }
       if (frame) {
-        timeline.fromTo(frame, { opacity: 0 }, { opacity: 1, duration: 1.2 }, 8.6);
+        timeline.fromTo(
+          frame,
+          { opacity: 0 },
+          { opacity: 1, duration: 1.2, immediateRender: false },
+          8.6,
+        );
       }
     };
 
-    build();
-    buildRef.current = build;
+    // gsap.context collects every animation/ScrollTrigger created in build
+    // so ctx.revert() removes them all — React re-renders or StrictMode
+    // double-mounts can never leave duplicate triggers behind.
+    const setup = () => {
+      ctx?.revert();
+      ctx = gsap.context(build, track);
+    };
+    setup();
+    buildRef.current = setup;
+
     const onResize = () => {
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(() => {
-        build();
+        setup();
         ScrollTrigger.refresh();
       }, 200);
     };
@@ -338,8 +378,7 @@ export default function ExplodedView({ layout, parts, motorBBox, onSelectPart }:
       window.removeEventListener('resize', onResize);
       buildRef.current = () => {};
       clearTimeout(resizeTimer);
-      tl?.scrollTrigger?.kill();
-      tl?.kill();
+      ctx?.revert();
       ScrollTrigger.refresh();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -414,7 +453,7 @@ export default function ExplodedView({ layout, parts, motorBBox, onSelectPart }:
   );
 
   const heading = (
-    <h2 className="scene-heading text-center text-2xl font-extrabold tracking-tight text-[#141414] sm:text-3xl">
+    <h2 className="scene-heading opacity-0 text-center text-2xl font-extrabold tracking-tight text-[#141414] sm:text-3xl">
       Bongkar motor, lihat tiap part-nya.
     </h2>
   );
@@ -464,7 +503,16 @@ export default function ExplodedView({ layout, parts, motorBBox, onSelectPart }:
       className="relative bg-[#F7F7F5] text-[#141414]"
       aria-label="Hero dan exploded view motor"
     >
-      <div ref={pinRef} className="explode-pin relative -mt-16 h-screen">
+      {/* Tall scroll track (100vh sticky + ~280vh of scroll). The sticky
+          child does ALL the "pinning" in pure CSS — no GSAP pin, no
+          pin-spacer, so fast up/down scrolling can never fight a pin
+          state machine. ScrollTrigger only scrubs the timeline. */}
+      <div
+        ref={trackRef}
+        className="scene-track relative -mt-16"
+        style={{ height: '380vh' }}
+      >
+        <div className="sticky top-0 h-screen overflow-hidden">
         <div className="scene-inner absolute inset-0 overflow-hidden">
           {/* hero motor — transparent cutout, sized/centred by JS and
               flown into the stage by GSAP. Painted first so the stage,
@@ -538,6 +586,7 @@ export default function ExplodedView({ layout, parts, motorBBox, onSelectPart }:
               </svg>
             </div>
           </div>
+        </div>
         </div>
       </div>
     </section>

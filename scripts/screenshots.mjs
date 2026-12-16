@@ -24,8 +24,8 @@ for (const w of widths) {
   // 2. Exploded view — scroll to end of pin (spacer height minus pin height
   //    is exactly the scrub scroll distance)
   await page.evaluate(() => {
-    const pin = document.querySelector('.explode-pin');
-    const spacer = pin.closest('.pin-spacer') || pin;
+    const pin = document.querySelector('.scene-track .sticky');
+    const spacer = document.querySelector('.scene-track');
     const top = spacer.getBoundingClientRect().top + window.scrollY;
     const scrub = spacer.offsetHeight - pin.offsetHeight;
     window.scrollTo({ top: top + scrub + 40, behavior: 'instant' });

@@ -32,10 +32,10 @@ async function smoothScrollTo(y, durationMs) {
 }
 
 const geom = await page.evaluate(() => {
-  const el = document.querySelector('.explode-pin');
-  const sp = el.closest('.pin-spacer');
+  const el = document.querySelector('.scene-track');
+  const sp = el;
   const top = sp.getBoundingClientRect().top + window.scrollY;
-  const scrub = sp.offsetHeight - el.offsetHeight;
+  const scrub = sp.offsetHeight - el.querySelector('.sticky').offsetHeight;
   return { top, scrub };
 });
 

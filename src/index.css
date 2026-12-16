@@ -46,6 +46,14 @@ body {
   pointer-events: auto;
 }
 
+/* Hidden-by-default states for the scrubbed timeline: every tween is
+   fromTo(immediateRender:false), so the CSS must show the "before" state
+   until the playhead reaches each tween. GSAP inline styles override
+   these once rendered; ctx.revert() restores them. */
+.explode-part-visual {
+  opacity: 0;
+}
+
 .explode-part:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
@@ -72,6 +80,12 @@ body {
 
 /* ---- Reduced motion: static exploded state ---- */
 .rm .stage-chrome {
+  opacity: 1;
+}
+.rm .scene-heading {
+  opacity: 1;
+}
+.rm .explode-part-visual {
   opacity: 1;
 }
 .rm .explode-hint {
